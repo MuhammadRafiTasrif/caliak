@@ -30,9 +30,10 @@ export default function KelolaBarang() {
   const [cari, setCari] = useState('')
   const [kategoriId, setKategoriId] = useState('')
   const [status, setStatus] = useState('aktif')
+  const [urutan, setUrutan] = useState('nama-naik')
   const cariTertunda = useTunda(cari)
 
-  const { halaman, keHalaman, keAwal } = useHalaman(`${cariTertunda}|${kategoriId}|${status}`)
+  const { halaman, keHalaman, keAwal } = useHalaman(`${cariTertunda}|${kategoriId}|${status}|${urutan}`)
 
   // undefined = tertutup, null = tambah barang baru, objek = ubah barang itu
   const [formBarang, setFormBarang] = useState(undefined)
@@ -45,7 +46,7 @@ export default function KelolaBarang() {
     setMemuat(true)
     setError('')
     try {
-      const hasil = await ambilHalamanBarang({ cari: cariTertunda, kategoriId, status, halaman, ukuran: UKURAN_HALAMAN })
+      const hasil = await ambilHalamanBarang({ cari: cariTertunda, kategoriId, status, urutan, halaman, ukuran: UKURAN_HALAMAN })
       setDaftar(hasil.data)
       setTotal(hasil.total)
     } catch (err) {
@@ -56,7 +57,7 @@ export default function KelolaBarang() {
       setMemuat(false)
     }
     // keAwal sengaja tidak ikut: fungsinya dibuat ulang setiap render.
-  }, [cariTertunda, kategoriId, status, halaman])
+  }, [cariTertunda, kategoriId, status, urutan, halaman])
 
   useEffect(() => {
     muat()
@@ -109,8 +110,8 @@ export default function KelolaBarang() {
         }
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_12rem_10rem]">
-        <div className="relative">
+      <div className="mb-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-[1fr_12rem_10rem_11rem]">
+        <div className="relative sm:col-span-3 lg:col-span-1">
           <label htmlFor="cari" className="sr-only">Cari nama atau kode barang</label>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
           <input id="cari" type="search" value={cari} onChange={(e) => setCari(e.target.value)} className="input pl-9"
@@ -129,6 +130,15 @@ export default function KelolaBarang() {
             <option value="aktif">Barang aktif</option>
             <option value="nonaktif">Nonaktif</option>
             <option value="semua">Semua status</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="urutan" className="sr-only">Urutkan barang</label>
+          <select id="urutan" value={urutan} onChange={(e) => setUrutan(e.target.value)} className="input">
+            <option value="nama-naik">Nama A ke Z</option>
+            <option value="nama-turun">Nama Z ke A</option>
+            <option value="stok-terbanyak">Stok terbanyak</option>
+            <option value="stok-tersedikit">Stok paling sedikit</option>
           </select>
         </div>
       </div>

@@ -42,13 +42,20 @@ export async function ambilBarang({ batas = 8, ...saring } = {}) {
 
 // Untuk daftar panjang: per halaman, beserta jumlah total yang cocok.
 // Supabase membatasi 1.000 baris per permintaan, jadi daftar barang
-// selalu diambil per halaman.
-export async function ambilHalamanBarang({ halaman = 1, ukuran = 50, ...saring } = {}) {
+// selalu diambil per halaman. Urutan dikerjakan di database agar benar
+// untuk seluruh barang, bukan hanya halaman yang sedang tampil.
+const URUTAN = {
+  'nama-naik': [['nama', true]],
+  'nama-turun': [['nama', false]],
+  'stok-terbanyak': [['stok', false], ['nama', true]],
+  'stok-tersedikit': [['stok', true], ['nama', true]],
+}
+
+export async function ambilHalamanBarang({ halaman = 1, ukuran = 50, urutan = 'nama-naik', ...saring } = {}) {
   const dari = (halaman - 1) * ukuran
-  const query = saringBarang(supabase.from('items').select(KOLOM_BARANG, { count: 'exact' }), saring)
-    .order('nama')
-    .order('kode_unik')
-    .range(dari, dari + ukuran - 1)
+  let query = saringBarang(supabase.from('items').select(KOLOM_BARANG, { count: 'exact' }), saring)
+  for (const [kolom, naik] of URUTAN[urutan] ?? URUTAN['nama-naik']) query = query.order(kolom, { ascending: naik })
+  query = query.order('kode_unik').range(dari, dari + ukuran - 1)
   const { data, count, error } = await query
   if (error) throw error
   return { data, total: count ?? 0 }
