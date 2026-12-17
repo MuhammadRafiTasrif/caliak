@@ -5,6 +5,7 @@ import PageHeader from '../components/PageHeader'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
 import ItemCard from '../components/ItemCard'
+import DetailBarang from '../components/barang/DetailBarang'
 import Penomoran from '../components/Penomoran'
 import { useAuth } from '../context/AuthContext'
 import { usePermintaan } from '../context/PermintaanContext'
@@ -24,6 +25,7 @@ export default function Katalog() {
   const [kategori, setKategori] = useState([])
   const [memuat, setMemuat] = useState(true)
   const [error, setError] = useState('')
+  const [detail, setDetail] = useState(null)
 
   const [cari, setCari] = useState('')
   const [kategoriId, setKategoriId] = useState('')
@@ -68,7 +70,7 @@ export default function Katalog() {
     <div className={jumlahDipilih > 0 ? 'pb-24' : ''}>
       <PageHeader
         judul="Katalog Barang"
-        keterangan="Pilih barang dan jumlahnya, lalu ajukan permintaan."
+        keterangan="Pilih barang dan jumlahnya, lalu ajukan permintaan. Klik kartu untuk melihat foto dan detailnya."
       />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
@@ -116,7 +118,7 @@ export default function Katalog() {
               jadi daftar padat lebih cepat dibaca daripada kotak foto besar. */}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {daftar.map((b) => (
-              <ItemCard key={b.id} barang={b} horizontal>
+              <ItemCard key={b.id} barang={b} horizontal onBuka={() => setDetail(b)}>
                 <PilihBarang barang={b} />
               </ItemCard>
             ))}
@@ -125,6 +127,10 @@ export default function Katalog() {
             label="Halaman katalog" />
         </>
       )}
+
+      <DetailBarang barang={detail} onTutup={() => setDetail(null)}>
+        {detail && <PilihBarang barang={detail} />}
+      </DetailBarang>
 
       {jumlahDipilih > 0 && (
         // Admin: geser ke kanan selebar sidebar (w-72). Pemohon di HP: di atas menu bawah.

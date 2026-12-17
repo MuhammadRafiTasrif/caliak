@@ -4,7 +4,8 @@ import { formatAngka } from '../../utils/format'
 
 // Potongan tampilan barang yang dipakai di beberapa halaman.
 
-export function FotoBarang({ url, nama, className = 'h-12 w-12' }) {
+// `utuh` menampilkan seluruh foto tanpa terpotong, untuk tampilan besar.
+export function FotoBarang({ url, nama, className = 'h-12 w-12', utuh = false }) {
   const [gagal, setGagal] = useState(false)
   if (!url || gagal) {
     return (
@@ -19,7 +20,7 @@ export function FotoBarang({ url, nama, className = 'h-12 w-12' }) {
       alt={`Foto ${nama}`}
       loading="lazy"
       onError={() => setGagal(true)}
-      className={`shrink-0 rounded-lg bg-slate-100 object-cover ${className}`}
+      className={`shrink-0 rounded-lg bg-slate-100 ${utuh ? 'object-contain' : 'object-cover'} ${className}`}
     />
   )
 }

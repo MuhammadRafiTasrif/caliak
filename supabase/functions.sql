@@ -269,16 +269,24 @@ $$;
 --   p_jumlah_disetujui (opsional, hanya untuk 'disetujui'):
 --     [{"item_id": "...", "jumlah": 1}, ...]
 --     Barang yang tidak disebut disetujui sebesar jumlah yang diminta.
+--     Jumlahnya boleh lebih dari yang diminta, batasnya stok.
+--   p_barang_pengganti (opsional, hanya untuk 'disetujui'):
+--     [{"menggantikan": "<item_id yang diminta>", "item_id": "...", "jumlah": 1}, ...]
+--     Barang yang diganti otomatis disetujui 0.
 -- Disetujui berarti barang langsung diserahkan: stok berkurang saat itu
 -- juga dan tercatat sebagai mutasi keluar. Gagal seluruhnya (tidak ada
 -- yang berubah) bila salah satu stok tidak cukup.
 -- Status 'dibatalkan' lewat batalkan_permintaan. Status 'selesai' hanya
 -- ada pada data lama, dari versi yang masih memisahkan penyerahan.
+-- Database lama: jalankan migrasi_005 dulu (kolom menggantikan).
+-- Versi dengan 4 parameter dihapus, supaya tidak ada dua fungsi bernama sama.
+DROP FUNCTION IF EXISTS ubah_status_permintaan(UUID, TEXT, TEXT, JSONB);
 CREATE OR REPLACE FUNCTION ubah_status_permintaan(
     p_request_id       UUID,
     p_status_baru      TEXT,
     p_catatan          TEXT DEFAULT NULL,
-    p_jumlah_disetujui JSONB DEFAULT NULL
+    p_jumlah_disetujui JSONB DEFAULT NULL,
+    p_barang_pengganti JSONB DEFAULT NULL
 )
 RETURNS VOID
 LANGUAGE plpgsql
@@ -289,6 +297,7 @@ DECLARE
     v_status TEXT;
     v_nomor  TEXT;
     v_baris  RECORD;
+    v_asal   BIGINT;
 BEGIN
     PERFORM wajib_admin();
 
@@ -312,13 +321,40 @@ BEGIN
         WHERE ri.request_id = p_request_id;
 
         FOR v_baris IN
-            SELECT ri.jumlah_diminta, ri.jumlah_disetujui, i.nama, i.stok
+            SELECT (e->>'menggantikan')::UUID AS lama, (e->>'item_id')::UUID AS baru,
+                   (e->>'jumlah')::INTEGER AS jumlah, i.nama, i.is_active
+            FROM jsonb_array_elements(COALESCE(p_barang_pengganti, '[]'::JSONB)) AS e
+            LEFT JOIN items i ON i.id = (e->>'item_id')::UUID
+        LOOP
+            IF v_baris.is_active IS NOT TRUE THEN
+                RAISE EXCEPTION 'Barang pengganti "%" tidak tersedia.', COALESCE(v_baris.nama, 'tidak dikenal');
+            END IF;
+            IF v_baris.jumlah IS NULL OR v_baris.jumlah <= 0 THEN
+                RAISE EXCEPTION 'Jumlah barang pengganti "%" harus lebih dari 0.', v_baris.nama;
+            END IF;
+            IF EXISTS (SELECT 1 FROM request_items
+                       WHERE request_id = p_request_id AND item_id = v_baris.baru) THEN
+                RAISE EXCEPTION 'Barang "%" sudah ada di permintaan ini. Ubah jumlahnya saja.', v_baris.nama;
+            END IF;
+
+            UPDATE request_items SET jumlah_disetujui = 0
+            WHERE request_id = p_request_id AND item_id = v_baris.lama AND menggantikan IS NULL
+            RETURNING id INTO v_asal;
+            IF NOT FOUND THEN
+                RAISE EXCEPTION 'Barang yang diganti tidak ada di permintaan ini.';
+            END IF;
+
+            INSERT INTO request_items (request_id, item_id, jumlah_diminta, jumlah_disetujui, menggantikan)
+            VALUES (p_request_id, v_baris.baru, 0, v_baris.jumlah, v_asal);
+        END LOOP;
+
+        FOR v_baris IN
+            SELECT ri.jumlah_disetujui, i.nama, i.stok
             FROM request_items ri JOIN items i ON i.id = ri.item_id
             WHERE ri.request_id = p_request_id
         LOOP
-            IF v_baris.jumlah_disetujui < 0 OR v_baris.jumlah_disetujui > v_baris.jumlah_diminta THEN
-                RAISE EXCEPTION 'Jumlah disetujui untuk "%" harus antara 0 dan %.',
-                    v_baris.nama, v_baris.jumlah_diminta;
+            IF v_baris.jumlah_disetujui < 0 THEN
+                RAISE EXCEPTION 'Jumlah disetujui untuk "%" tidak boleh negatif.', v_baris.nama;
             END IF;
             IF v_baris.jumlah_disetujui > v_baris.stok THEN
                 RAISE EXCEPTION 'Stok "%" saat ini hanya %, kurangi jumlah yang disetujui.',
@@ -613,7 +649,7 @@ REVOKE EXECUTE ON FUNCTION
     koreksi_stok(UUID, INTEGER, TEXT),
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
-    ubah_status_permintaan(UUID, TEXT, TEXT, JSONB),
+    ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
     tandai_permintaan_dilihat()
 FROM PUBLIC, anon;
 
@@ -626,7 +662,7 @@ GRANT EXECUTE ON FUNCTION
     koreksi_stok(UUID, INTEGER, TEXT),
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
-    ubah_status_permintaan(UUID, TEXT, TEXT, JSONB),
+    ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
     tandai_permintaan_dilihat()
 TO authenticated;
 

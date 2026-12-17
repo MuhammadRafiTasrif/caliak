@@ -3,10 +3,15 @@ import { FotoBarang, KodeBarang, StokBarang } from './barang/TampilanBarang'
 
 // Kartu barang. `horizontal` untuk daftar ringkas di HP (Kelola Barang),
 // tanpa `horizontal` untuk grid katalog. `children` berisi tombol aksi.
-export default function ItemCard({ barang, horizontal = false, children }) {
+// Bila `onBuka` diisi, bagian atas kartu bisa diklik untuk melihat detail barang.
+export default function ItemCard({ barang, horizontal = false, onBuka, children }) {
   return (
-    <article className="kartu flex flex-col overflow-hidden">
-      <div className={horizontal ? 'flex gap-3 p-4' : ''}>
+    <article className={`kartu flex flex-col overflow-hidden ${onBuka ? 'transition-colors hover:border-primer-200' : ''}`}>
+      <div className={`relative ${horizontal ? 'flex gap-3 p-4' : ''} ${onBuka ? 'transition-colors hover:bg-primer-50/40' : ''}`}>
+        {onBuka && (
+          <button type="button" onClick={onBuka} aria-label={`Lihat detail ${barang.nama}`}
+            className="absolute inset-0 rounded-t-xl focus-visible:-outline-offset-2" />
+        )}
         <FotoBarang
           url={barang.foto_url}
           nama={barang.nama}

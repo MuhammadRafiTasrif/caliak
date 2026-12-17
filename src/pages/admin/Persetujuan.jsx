@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { AlertTriangle, CheckCheck, ClipboardCheck, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, CheckCheck, ClipboardCheck, Undo2, X } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import EmptyState from '../../components/EmptyState'
 import Loading from '../../components/Loading'
@@ -11,6 +11,7 @@ import Penomoran from '../../components/Penomoran'
 import StatusBadge, { LABEL_STATUS } from '../../components/StatusBadge'
 import RiwayatStatus from '../../components/permintaan/RiwayatStatus'
 import { KepalaPermintaan, RincianBarang, ringkasBarang } from '../../components/permintaan/InfoPermintaan'
+import CariBarang from '../../components/barang/CariBarang'
 import { KodeBarang } from '../../components/barang/TampilanBarang'
 import { usePermintaan } from '../../context/PermintaanContext'
 import { pesanError } from '../../lib/supabaseClient'
@@ -69,7 +70,7 @@ export default function Persetujuan() {
     <>
       <PageHeader
         judul="Persetujuan"
-        keterangan="Setujui atau tolak permintaan. Permintaan yang disetujui dianggap sudah diserahkan: stok langsung berkurang."
+        keterangan="Klik permintaan untuk memeriksanya. Jumlah dan barangnya bisa diubah sebelum disetujui. Setelah disetujui, stok langsung berkurang."
       />
 
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter status">
@@ -133,7 +134,8 @@ export default function Persetujuan() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {daftar.map((p) => (
-                  <tr key={p.id}>
+                  // Klik di mana saja pada baris membuka detail. Pengguna keyboard memakai tombol di ujungnya.
+                  <tr key={p.id} onClick={() => setDibukaId(p.id)} className="cursor-pointer transition-colors hover:bg-primer-50/40">
                     <td className="px-4 py-3">
                       <p className="font-mono font-semibold text-slate-900">{p.nomor}</p>
                       <div className="mt-1 flex items-center gap-2">
@@ -158,7 +160,8 @@ export default function Persetujuan() {
 
           <ul className="space-y-3 md:hidden">
             {daftar.map((p) => (
-              <li key={p.id} className="kartu p-4">
+              <li key={p.id} onClick={() => setDibukaId(p.id)}
+                className="kartu cursor-pointer p-4 transition-colors hover:border-primer-200 hover:bg-primer-50/40">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-sm font-semibold text-slate-900">{p.nomor}</span>
                   <StatusBadge status={p.status} />
@@ -200,7 +203,10 @@ function TombolBuka({ permintaan, onBuka, penuh = false }) {
 function DetailPersetujuan({ id, onTutup, onSelesai }) {
   const [p, setP] = useState(null)
   const [error, setError] = useState('')
+  // jumlah dan pengganti memakai kunci item_id yang diminta pemohon.
   const [jumlah, setJumlah] = useState({})
+  const [pengganti, setPengganti] = useState({})
+  const [digantiId, setDigantiId] = useState(null)
   const [catatan, setCatatan] = useState('')
   const [aksi, setAksi] = useState(null) // 'setujui' | 'tolak'
   const [alasanTolak, setAlasanTolak] = useState('')
@@ -220,7 +226,11 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
     setMemproses(true)
     try {
       if (aksi === 'setujui') {
-        await setujuiPermintaan(p.id, p.rincian.map((r) => ({ item_id: r.item_id, jumlah: Number(jumlah[r.item_id]) })), catatan.trim())
+        await setujuiPermintaan(p.id, {
+          jumlah: p.rincian.map((r) => ({ item_id: r.item_id, jumlah: pengganti[r.item_id] ? 0 : Number(jumlah[r.item_id]) })),
+          pengganti: Object.entries(pengganti).map(([diminta, b]) => ({ menggantikan: diminta, item_id: b.id, jumlah: Number(jumlah[diminta]) })),
+          catatan: catatan.trim(),
+        })
         toast.success(`${p.nomor} disetujui. Stok barang sudah dikurangi.`)
       } else if (aksi === 'tolak') {
         await tolakPermintaan(p.id, alasanTolak.trim())
@@ -235,14 +245,23 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
     }
   }
 
+  // Ganti barang pada satu baris. `baru` null berarti kembali ke barang yang diminta.
+  function gantiBarang(r, baru) {
+    setPengganti(({ [r.item_id]: _, ...sisa }) => (baru ? { ...sisa, [r.item_id]: baru } : sisa))
+    setJumlah((j) => ({ ...j, [r.item_id]: Math.min(r.jumlah_diminta, (baru ?? r.barang)?.stok ?? 0) }))
+    setDigantiId(null)
+  }
+
   const menunggu = p?.status === 'menunggu'
+  const diganti = p?.rincian.find((r) => r.item_id === digantiId)
+  const barangDipakai = (r) => pengganti[r.item_id] ?? r.barang
   const galatJumlah = {}
   if (menunggu) {
     for (const r of p.rincian) {
       const n = Number(jumlah[r.item_id])
       if (jumlah[r.item_id] === '' || !Number.isInteger(n) || n < 0) galatJumlah[r.item_id] = 'Isi 0 atau lebih.'
-      else if (n > r.jumlah_diminta) galatJumlah[r.item_id] = `Maksimal ${r.jumlah_diminta}.`
-      else if (n > (r.barang?.stok ?? 0)) galatJumlah[r.item_id] = `Stok hanya ${r.barang?.stok ?? 0}.`
+      else if (n === 0 && pengganti[r.item_id]) galatJumlah[r.item_id] = 'Isi 1 atau lebih.'
+      else if (n > (barangDipakai(r)?.stok ?? 0)) galatJumlah[r.item_id] = `Stok hanya ${barangDipakai(r)?.stok ?? 0}.`
     }
   }
   const totalDisetujui = p ? p.rincian.reduce((s, r) => s + (Number(jumlah[r.item_id]) || 0), 0) : 0
@@ -265,26 +284,11 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
               {menunggu ? (
                 <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                   {p.rincian.map((r) => (
-                    <li key={r.id} className="grid gap-3 px-4 py-3 text-sm sm:grid-cols-[1fr_auto] sm:items-center">
-                      <div className="min-w-0">
-                        <p className="font-medium text-slate-900">{r.barang?.nama ?? 'Barang sudah dinonaktifkan'}</p>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-slate-600">
-                          {r.barang && <KodeBarang kode={r.barang.kode_unik} />}
-                          <span>Diminta {formatAngka(r.jumlah_diminta)}</span>
-                          <span className={(r.barang?.stok ?? 0) < r.jumlah_diminta ? 'font-medium text-amber-900 dark:text-amber-200' : ''}>
-                            Stok {formatAngka(r.barang?.stok ?? 0)} {r.barang?.satuan}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="sm:w-36">
-                        <label htmlFor={`setuju-${r.id}`} className="label">Disetujui</label>
-                        <input id={`setuju-${r.id}`} type="number" min="0" max={Math.min(r.jumlah_diminta, r.barang?.stok ?? 0)}
-                          step="1" inputMode="numeric" value={jumlah[r.item_id] ?? ''}
-                          onChange={(e) => setJumlah((j) => ({ ...j, [r.item_id]: e.target.value === '' ? '' : Number(e.target.value) }))}
-                          className={`input ${galatJumlah[r.item_id] ? 'input-error' : ''}`} />
-                        {galatJumlah[r.item_id] && <p className="teks-error">{galatJumlah[r.item_id]}</p>}
-                      </div>
-                    </li>
+                    <BarisPeriksa key={r.id} baris={r} pengganti={pengganti[r.item_id]}
+                      jumlah={jumlah[r.item_id]} galat={galatJumlah[r.item_id]}
+                      onJumlah={(n) => setJumlah((j) => ({ ...j, [r.item_id]: n }))}
+                      onGanti={() => setDigantiId(r.item_id)}
+                      onBatalGanti={() => gantiBarang(r, null)} />
                   ))}
                 </ul>
               ) : (
@@ -324,6 +328,18 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
 
       {p && (
         <>
+          <Modal terbuka={Boolean(diganti)} onTutup={() => setDigantiId(null)} judul="Ganti barang"
+            keterangan={diganti && `Pemohon meminta ${diganti.barang?.nama ?? 'barang nonaktif'}, ${formatAngka(diganti.jumlah_diminta)} ${diganti.barang?.satuan ?? ''}.`}>
+            {diganti && (
+              <>
+                <p className="label" id="label-pengganti">Cari barang pengganti</p>
+                <CariBarang labelId="label-pengganti" hanyaTersedia
+                  kecuali={[...p.rincian.map((r) => r.item_id), ...Object.values(pengganti).map((b) => b.id)]}
+                  onPilih={(b) => gantiBarang(diganti, b)} />
+              </>
+            )}
+          </Modal>
+
           <ConfirmModal
             terbuka={aksi === 'setujui'}
             judul={`Setujui ${p.nomor}?`}
@@ -336,16 +352,23 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
               Barang dianggap langsung diserahkan. Stok berikut berkurang dan tercatat sebagai mutasi keluar:
             </p>
             <ul className="mt-2 space-y-1 text-sm">
-              {akanDiserahkan.map((r) => (
-                <li key={r.id} className="flex justify-between gap-3">
-                  <span className="text-slate-900">
-                    {r.barang?.nama} ({formatAngka(Number(jumlah[r.item_id]))} {r.barang?.satuan})
-                  </span>
-                  <span className="shrink-0 tabular-nums text-slate-700">
-                    {formatAngka(r.barang?.stok ?? 0)} menjadi {formatAngka((r.barang?.stok ?? 0) - Number(jumlah[r.item_id]))}
-                  </span>
-                </li>
-              ))}
+              {akanDiserahkan.map((r) => {
+                const b = barangDipakai(r)
+                const n = Number(jumlah[r.item_id])
+                return (
+                  <li key={r.id} className="flex justify-between gap-3">
+                    <span className="text-slate-900">
+                      {b?.nama} ({formatAngka(n)} {b?.satuan})
+                      {pengganti[r.item_id] && (
+                        <span className="block text-slate-600">menggantikan {r.barang?.nama ?? 'barang nonaktif'}</span>
+                      )}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-slate-700">
+                      {formatAngka(b?.stok ?? 0)} menjadi {formatAngka((b?.stok ?? 0) - n)}
+                    </span>
+                  </li>
+                )
+              })}
             </ul>
           </ConfirmModal>
 
@@ -366,5 +389,49 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
         </>
       )}
     </>
+  )
+}
+
+// Satu barang yang diminta, dengan jumlah yang disetujui dan tombol ganti barang.
+function BarisPeriksa({ baris, pengganti, jumlah, galat, onJumlah, onGanti, onBatalGanti }) {
+  const barang = pengganti ?? baris.barang
+  const stok = barang?.stok ?? 0
+  return (
+    <li className="grid gap-3 px-4 py-3 text-sm sm:grid-cols-[1fr_auto]">
+      <div className="min-w-0">
+        <p className="font-medium text-slate-900">{barang?.nama ?? 'Barang sudah dinonaktifkan'}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-slate-600">
+          {barang && <KodeBarang kode={barang.kode_unik} />}
+          {!pengganti && <span>Diminta {formatAngka(baris.jumlah_diminta)}</span>}
+          <span className={stok < baris.jumlah_diminta ? 'font-medium text-amber-900 dark:text-amber-200' : ''}>
+            Stok {formatAngka(stok)} {barang?.satuan}
+          </span>
+        </div>
+        {pengganti && (
+          <p className="mt-1 text-slate-600">
+            Menggantikan {baris.barang?.nama ?? 'barang nonaktif'}, diminta {formatAngka(baris.jumlah_diminta)} {baris.barang?.satuan}
+          </p>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" className="btn-sekunder" onClick={onGanti}>
+            <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+            {pengganti ? 'Pilih barang lain' : 'Ganti barang'}
+          </button>
+          {pengganti && (
+            <button type="button" className="btn-sekunder" onClick={onBatalGanti}>
+              <Undo2 className="h-4 w-4" aria-hidden="true" />
+              Kembalikan
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="sm:w-40">
+        <label htmlFor={`setuju-${baris.id}`} className="label">Disetujui{barang && ` (${barang.satuan})`}</label>
+        <input id={`setuju-${baris.id}`} type="number" min="0" max={stok} step="1" inputMode="numeric" value={jumlah ?? ''}
+          onChange={(e) => onJumlah(e.target.value === '' ? '' : Number(e.target.value))}
+          className={`input ${galat ? 'input-error' : ''}`} />
+        {galat && <p className="teks-error">{galat}</p>}
+      </div>
+    </li>
   )
 }

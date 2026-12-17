@@ -34,6 +34,7 @@ Di **SQL Editor**, buka **New query** untuk setiap file, tempel seluruh isinya, 
 - `supabase/migrasi_001_kode_kategori.sql` (impor Excel)
 - `supabase/migrasi_002_email_pengguna.sql` (Kelola Pengguna)
 - `supabase/migrasi_004_mode_perbaikan.sql` (Mode perbaikan). File ini hanya menambah tabel dan fungsi baru, data yang sudah ada tidak diubah
+- `supabase/migrasi_005_ubah_barang_permintaan.sql` (admin mengubah barang permintaan). Isi tabel yang sudah ada tidak diubah
 
 ### 3. Atur login di Supabase
 
@@ -95,7 +96,7 @@ Akun berikutnya diverifikasi admin lewat menu **Kelola Pengguna**.
 
 1. Pegawai mendaftar. Akun berstatus menunggu verifikasi sampai admin memverifikasinya.
 2. Pegawai memilih barang di **Katalog**, lalu **Buat Permintaan**. Nomor `REQ-TAHUN-0001` dibuat otomatis.
-3. Admin membuka **Persetujuan**: menyetujui (jumlah bisa dikurangi) atau menolak dengan alasan.
+3. Admin membuka **Persetujuan**: menyetujui atau menolak dengan alasan. Sebelum menyetujui, admin bisa mengubah jumlah (sampai batas stok) dan mengganti barang yang tidak sesuai. Permintaan awal tetap tercatat, dan pemohon melihat barang penggantinya.
 4. Permintaan yang disetujui dianggap langsung diserahkan: stok berkurang saat itu juga dan tercatat sebagai mutasi keluar. Permintaan yang sudah disetujui tidak bisa ditolak lagi.
 5. Pegawai melihat perubahan status di **Permintaan Saya** (ada angka penanda di menu).
 

@@ -2,9 +2,15 @@ import StatusBadge from '../StatusBadge'
 import { KodeBarang } from '../barang/TampilanBarang'
 import { formatAngka, formatTanggal, formatWaktu } from '../../utils/format'
 
+// Baris yang diganti admin dipasangkan dengan barang penggantinya.
+function pasangkanPengganti(rincian) {
+  const pengganti = new Map(rincian.filter((r) => r.menggantikan).map((r) => [r.menggantikan, r]))
+  return rincian.filter((r) => !r.menggantikan).map((r) => ({ ...r, pengganti: pengganti.get(r.id) }))
+}
+
 // "Ballpoint Pilot, Map Gobi, dan 2 barang lain"
 export function ringkasBarang(rincian) {
-  const nama = rincian.map((r) => r.barang?.nama ?? 'Barang nonaktif')
+  const nama = pasangkanPengganti(rincian).map((r) => (r.pengganti ?? r).barang?.nama ?? 'Barang nonaktif')
   if (nama.length <= 2) return nama.join(', ')
   return `${nama.slice(0, 2).join(', ')}, dan ${nama.length - 2} barang lain`
 }
@@ -55,25 +61,47 @@ export function KepalaPermintaan({ permintaan, tampilkanPemohon = false }) {
 
 // Daftar barang yang diminta, hanya baca.
 export function RincianBarang({ rincian }) {
-  const adaPersetujuan = rincian.some((r) => r.jumlah_disetujui !== null)
   return (
     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-      {rincian.map((r) => (
-        <li key={r.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
-          <div className="min-w-0">
-            <p className="font-medium text-slate-900">{r.barang?.nama ?? 'Barang sudah dinonaktifkan'}</p>
-            {r.barang && <KodeBarang kode={r.barang.kode_unik} />}
-          </div>
-          <div className="text-right tabular-nums">
+      {pasangkanPengganti(rincian).map((r) => (
+        <li key={r.id} className="space-y-3 px-4 py-3 text-sm">
+          <BarisBarang barang={r.barang}>
             <p className="text-slate-700">Diminta {formatAngka(r.jumlah_diminta)} {r.barang?.satuan}</p>
-            {adaPersetujuan && (
-              <p className={r.jumlah_disetujui < r.jumlah_diminta ? 'font-semibold text-amber-900 dark:text-amber-200' : 'font-semibold text-slate-900'}>
-                Disetujui {formatAngka(r.jumlah_disetujui ?? 0)} {r.barang?.satuan}
-              </p>
-            )}
-          </div>
+            {!r.pengganti && <JumlahDisetujui baris={r} />}
+          </BarisBarang>
+          {r.pengganti && (
+            <div className="rounded-lg bg-slate-50 px-3 py-2">
+              <p className="mb-1 text-slate-600">Diganti admin dengan</p>
+              <BarisBarang barang={r.pengganti.barang}>
+                <JumlahDisetujui baris={r.pengganti} />
+              </BarisBarang>
+            </div>
+          )}
         </li>
       ))}
     </ul>
+  )
+}
+
+function BarisBarang({ barang, children }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+      <div className="min-w-0">
+        <p className="font-medium text-slate-900">{barang?.nama ?? 'Barang sudah dinonaktifkan'}</p>
+        {barang && <KodeBarang kode={barang.kode_unik} />}
+      </div>
+      <div className="text-right tabular-nums">{children}</div>
+    </div>
+  )
+}
+
+// Kuning bila kurang dari yang diminta.
+function JumlahDisetujui({ baris }) {
+  if (baris.jumlah_disetujui === null) return null
+  const kurang = baris.jumlah_disetujui < baris.jumlah_diminta
+  return (
+    <p className={`font-semibold ${kurang ? 'text-amber-900 dark:text-amber-200' : 'text-slate-900'}`}>
+      Disetujui {formatAngka(baris.jumlah_disetujui)} {baris.barang?.satuan}
+    </p>
   )
 }

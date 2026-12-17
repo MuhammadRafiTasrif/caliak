@@ -2,10 +2,12 @@ import { supabase } from '../lib/supabaseClient'
 
 // requests punya dua relasi ke profiles (pemohon dan admin yang menangani),
 // jadi nama relasinya harus disebut: requests_requester_id_fkey.
+// Rincian memakai * supaya halaman tetap terbuka di database yang belum punya
+// kolom menggantikan (sebelum migrasi_005 dijalankan).
 const KOLOM_PERMINTAAN = `
   id, nomor, requester_id, keperluan, tanggal_dibutuhkan, status, catatan_admin, ada_pembaruan, created_at, updated_at,
   pemohon:profiles!requests_requester_id_fkey(nama, nip, unit_kerja),
-  rincian:request_items(id, item_id, jumlah_diminta, jumlah_disetujui,
+  rincian:request_items(*,
     barang:items(nama, kode_unik, satuan, stok, foto_url))
 `
 
@@ -29,12 +31,16 @@ export async function batalkanPermintaan(id, catatan) {
 
 // Disetujui berarti langsung diserahkan: stok berkurang di dalam fungsi database.
 // jumlah: [{ item_id, jumlah }]
-export async function setujuiPermintaan(id, jumlah, catatan) {
+// pengganti: [{ menggantikan, item_id, jumlah }], menggantikan = item_id yang diminta
+export async function setujuiPermintaan(id, { jumlah, pengganti, catatan }) {
   const { error } = await supabase.rpc('ubah_status_permintaan', {
     p_request_id: id,
     p_status_baru: 'disetujui',
     p_catatan: catatan || null,
     p_jumlah_disetujui: jumlah,
+    // Hanya dikirim bila ada, supaya persetujuan biasa tetap jalan di database
+    // yang belum menjalankan migrasi_005.
+    ...(pengganti.length > 0 && { p_barang_pengganti: pengganti }),
   })
   if (error) throw error
 }

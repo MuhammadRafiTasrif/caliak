@@ -61,13 +61,19 @@ CREATE TABLE requests (
     updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- menggantikan diisi bila admin mengganti barang saat menyetujui: baris baru
+-- ini menunjuk baris yang diminta pemohon. Baris asli tetap disimpan dengan
+-- jumlah_disetujui 0, jadi permintaan awal selalu bisa dilihat.
 CREATE TABLE request_items (
     id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     request_id       UUID NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
     item_id          UUID NOT NULL REFERENCES items(id) ON DELETE RESTRICT,
-    jumlah_diminta   INTEGER NOT NULL CHECK (jumlah_diminta > 0),
+    jumlah_diminta   INTEGER NOT NULL,
     jumlah_disetujui INTEGER CHECK (jumlah_disetujui >= 0),
-    UNIQUE (request_id, item_id)
+    menggantikan     BIGINT UNIQUE REFERENCES request_items(id) ON DELETE CASCADE,
+    UNIQUE (request_id, item_id),
+    CONSTRAINT request_items_jumlah_diminta_check
+        CHECK (jumlah_diminta > 0 OR (jumlah_diminta = 0 AND menggantikan IS NOT NULL))
 );
 
 -- Riwayat status permintaan (append-only).
