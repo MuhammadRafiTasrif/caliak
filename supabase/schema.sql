@@ -108,6 +108,16 @@ CREATE TABLE request_counters (
     terakhir INTEGER NOT NULL
 );
 
+-- Mode perbaikan: bila aktif, selain admin hanya melihat halaman perbaikan.
+-- Selalu berisi tepat satu baris (id = true).
+CREATE TABLE mode_perbaikan (
+    id          BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+    aktif       BOOLEAN NOT NULL DEFAULT false,
+    diubah_pada TIMESTAMPTZ NOT NULL DEFAULT now(),
+    diubah_oleh UUID REFERENCES profiles(id) ON DELETE SET NULL
+);
+INSERT INTO mode_perbaikan DEFAULT VALUES;
+
 -- Index untuk kolom yang sering difilter.
 CREATE INDEX items_category_idx          ON items (category_id);
 CREATE INDEX items_aktif_nama_idx        ON items (is_active, nama);

@@ -13,11 +13,14 @@ import {
   Package,
   PlusCircle,
   Users,
+  Wrench,
   X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { usePerbaikan } from '../context/PerbaikanContext'
 import { usePermintaan } from '../context/PermintaanContext'
 import Brand from './Brand'
+import { KonfirmasiPerbaikan, PitaPerbaikan } from './ModePerbaikan'
 import TombolTema from './TombolTema'
 
 const MENU_ADMIN = [
@@ -73,6 +76,7 @@ export default function Layout() {
 // Admin: sidebar tetap di desktop, laci yang dibuka lewat tombol Menu di HP.
 function LayoutAdmin() {
   const [laciTerbuka, setLaciTerbuka] = useState(false)
+  const [konfirmasiPerbaikan, setKonfirmasiPerbaikan] = useState(false)
   const lokasi = useLocation()
 
   useEffect(() => setLaciTerbuka(false), [lokasi.pathname])
@@ -132,12 +136,20 @@ function LayoutAdmin() {
           <GrupMenu judul="Permintaan barang" menu={MENU_PEMOHON} />
         </nav>
 
-        <KakiSidebar />
+        <KakiSidebar
+          onModePerbaikan={() => {
+            setLaciTerbuka(false)
+            setKonfirmasiPerbaikan(true)
+          }}
+        />
       </aside>
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <PitaPerbaikan onMatikan={() => setKonfirmasiPerbaikan(true)} />
         <Outlet />
       </main>
+
+      <KonfirmasiPerbaikan terbuka={konfirmasiPerbaikan} onTutup={() => setKonfirmasiPerbaikan(false)} />
     </div>
   )
 }
@@ -169,24 +181,35 @@ function GrupMenu({ judul, menu }) {
   )
 }
 
-function KakiSidebar() {
+function KakiSidebar({ onModePerbaikan }) {
   const { profile } = useAuth()
+  const { aktif } = usePerbaikan()
   const keluar = useKeluar()
   return (
     <div className="border-t border-white/10 px-5 py-4">
       <p className="truncate text-sm font-semibold text-white">{profile?.nama}</p>
       <p className="truncate text-xs text-white/90">Admin, {profile?.unit_kerja || 'unit kerja belum diisi'}</p>
       <div className="mt-3">
-        <TombolTema varian="sidebar" />
+        <button
+          type="button"
+          onClick={onModePerbaikan}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-white hover:bg-white/10"
+        >
+          <Wrench className="h-4 w-4" aria-hidden="true" />
+          {aktif ? 'Matikan mode perbaikan' : 'Nyalakan mode perbaikan'}
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={keluar}
-        className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-white/30 px-3 text-sm font-medium text-white hover:bg-white/10"
-      >
-        <LogOut className="h-4 w-4" aria-hidden="true" />
-        Keluar
-      </button>
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          onClick={keluar}
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-white/30 px-3 text-sm font-medium text-white hover:bg-white/10"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Keluar
+        </button>
+        <TombolTema varian="ikon" />
+      </div>
     </div>
   )
 }

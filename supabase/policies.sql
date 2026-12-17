@@ -3,7 +3,7 @@
 --
 -- Prinsip:
 --   - Semua tabel memakai RLS.
---   - Pengguna anonim (belum login) tidak bisa membaca apa pun.
+--   - Pengguna anonim (belum login) tidak bisa membaca tabel apa pun.
 --   - Penulisan permintaan, status, dan stok hanya lewat fungsi RPC.
 --   - Riwayat (stock_movements, request_status_logs) tidak bisa
 --     diubah atau dihapus oleh siapa pun dari aplikasi.
@@ -16,11 +16,13 @@ ALTER TABLE request_items       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE request_status_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE stock_movements     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE request_counters    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mode_perbaikan      ENABLE ROW LEVEL SECURITY;
 
 -- Hak dasar tabel. Supabase memberi semua hak ke anon dan authenticated
 -- secara bawaan, jadi dicabut dulu lalu diberikan seperlunya.
 REVOKE ALL ON profiles, categories, items, requests, request_items,
-              request_status_logs, stock_movements, request_counters
+              request_status_logs, stock_movements, request_counters,
+              mode_perbaikan
 FROM anon, authenticated;
 
 GRANT SELECT ON profiles, categories, items, requests, request_items,
@@ -119,7 +121,8 @@ CREATE POLICY "mutasi: admin semua, pemohon miliknya"
         )
     );
 
--- request_counters tidak punya policy: hanya bisa diakses lewat fungsi.
+-- request_counters dan mode_perbaikan tidak punya policy: hanya bisa
+-- diakses lewat fungsi.
 
 -- Storage: bucket "foto-barang"
 --   - foto barang disimpan di folder  barang/

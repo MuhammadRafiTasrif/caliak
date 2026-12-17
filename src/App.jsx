@@ -1,7 +1,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { supabaseSiap } from './lib/supabaseClient'
 import { AuthProvider, halamanAwal, useAuth } from './context/AuthContext'
+import { PerbaikanProvider } from './context/PerbaikanContext'
 import { PermintaanProvider } from './context/PermintaanContext'
+import GerbangPerbaikan from './components/GerbangPerbaikan'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Loading from './components/Loading'
@@ -26,37 +28,41 @@ export default function App() {
 
   return (
     <AuthProvider>
-      <PermintaanProvider>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/daftar" element={<Register />} />
-          <Route path="/menunggu-verifikasi" element={<MenungguVerifikasi />} />
+      <PerbaikanProvider>
+        <GerbangPerbaikan>
+          <PermintaanProvider>
+            <Routes>
+              <Route path="/login" element={<Login />} />
+              <Route path="/daftar" element={<Register />} />
+              <Route path="/menunggu-verifikasi" element={<MenungguVerifikasi />} />
 
-          {/* Semua pengguna terverifikasi (admin juga boleh mengajukan permintaan) */}
-          <Route element={<ProtectedRoute />}>
-            <Route element={<Layout />}>
-              <Route path="/katalog" element={<Katalog />} />
-              <Route path="/permintaan/baru" element={<BuatPermintaan />} />
-              <Route path="/permintaan-saya" element={<PermintaanSaya />} />
-            </Route>
-          </Route>
+              {/* Semua pengguna terverifikasi (admin juga boleh mengajukan permintaan) */}
+              <Route element={<ProtectedRoute />}>
+                <Route element={<Layout />}>
+                  <Route path="/katalog" element={<Katalog />} />
+                  <Route path="/permintaan/baru" element={<BuatPermintaan />} />
+                  <Route path="/permintaan-saya" element={<PermintaanSaya />} />
+                </Route>
+              </Route>
 
-          {/* Khusus admin */}
-          <Route element={<ProtectedRoute peran={['admin']} />}>
-            <Route element={<Layout />}>
-              <Route path="/admin" element={<Dashboard />} />
-              <Route path="/admin/barang" element={<KelolaBarang />} />
-              <Route path="/admin/barang/impor" element={<ImporBarang />} />
-              <Route path="/admin/barang-masuk" element={<BarangMasuk />} />
-              <Route path="/admin/persetujuan" element={<Persetujuan />} />
-              <Route path="/admin/riwayat" element={<Riwayat />} />
-              <Route path="/admin/pengguna" element={<KelolaPengguna />} />
-            </Route>
-          </Route>
+              {/* Khusus admin */}
+              <Route element={<ProtectedRoute peran={['admin']} />}>
+                <Route element={<Layout />}>
+                  <Route path="/admin" element={<Dashboard />} />
+                  <Route path="/admin/barang" element={<KelolaBarang />} />
+                  <Route path="/admin/barang/impor" element={<ImporBarang />} />
+                  <Route path="/admin/barang-masuk" element={<BarangMasuk />} />
+                  <Route path="/admin/persetujuan" element={<Persetujuan />} />
+                  <Route path="/admin/riwayat" element={<Riwayat />} />
+                  <Route path="/admin/pengguna" element={<KelolaPengguna />} />
+                </Route>
+              </Route>
 
-          <Route path="*" element={<ArahkanKeAwal />} />
-        </Routes>
-      </PermintaanProvider>
+              <Route path="*" element={<ArahkanKeAwal />} />
+            </Routes>
+          </PermintaanProvider>
+        </GerbangPerbaikan>
+      </PerbaikanProvider>
     </AuthProvider>
   )
 }

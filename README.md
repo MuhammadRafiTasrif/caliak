@@ -33,6 +33,7 @@ Di **SQL Editor**, buka **New query** untuk setiap file, tempel seluruh isinya, 
 
 - `supabase/migrasi_001_kode_kategori.sql` (impor Excel)
 - `supabase/migrasi_002_email_pengguna.sql` (Kelola Pengguna)
+- `supabase/migrasi_004_mode_perbaikan.sql` (Mode perbaikan). File ini hanya menambah tabel dan fungsi baru, data yang sudah ada tidak diubah
 
 ### 3. Atur login di Supabase
 
@@ -98,13 +99,25 @@ Akun berikutnya diverifikasi admin lewat menu **Kelola Pengguna**.
 4. Permintaan yang disetujui dianggap langsung diserahkan: stok berkurang saat itu juga dan tercatat sebagai mutasi keluar. Permintaan yang sudah disetujui tidak bisa ditolak lagi.
 5. Pegawai melihat perubahan status di **Permintaan Saya** (ada angka penanda di menu).
 
+## Mode perbaikan
+
+Admin menekan **Nyalakan mode perbaikan** di bagian bawah sidebar. Semua orang selain admin, termasuk yang belum login, lalu hanya melihat halaman perbaikan. Halaman yang sudah terbuka ikut berganti dalam sekitar 30 detik, dan kembali sendiri setelah mode dimatikan.
+
+Admin yang sudah keluar tetap bisa masuk lewat tautan **Masuk sebagai admin** di halaman perbaikan (alamat `/login?admin`). Bila tidak ada admin yang bisa masuk, matikan lewat SQL Editor:
+
+```sql
+UPDATE mode_perbaikan SET aktif = false WHERE id;
+```
+
+Mode ini menutup tampilan aplikasi, bukan database. Permintaan yang dikirim tepat sebelum halaman berganti tetap tersimpan.
+
 ## Impor barang dari SAKTI
 
 Menu **Kelola Barang > Impor Excel** menerima file ekspor laporan Referensi Barang SAKTI apa adanya (kolom Kd Brng, Kd Barang, Satuan, Deskripsi). Judul laporan, nomor halaman, dan judul kolom yang berulang dilewati otomatis. Kode unik barang dibentuk dari Kd Barang dan Kd Brng, contoh `1010301001.000005`. Barang yang kodenya sudah ada tidak ditimpa.
 
 ## Keamanan
 
-- Semua tabel memakai Row Level Security. Pengguna yang belum login tidak bisa membaca data apa pun.
+- Semua tabel memakai Row Level Security. Pengguna yang belum login hanya bisa membaca status mode perbaikan.
 - Stok tidak bisa diubah langsung dari aplikasi. Semua perubahan stok lewat fungsi database (`functions.sql`) yang mengunci baris barang dan selalu mencatat mutasinya.
 - Riwayat mutasi dan riwayat status tidak punya izin ubah atau hapus.
 - Pemohon tidak bisa mengubah profilnya sendiri, termasuk role. Admin tidak bisa mencabut role atau verifikasi akunnya sendiri.
@@ -115,7 +128,7 @@ Menu **Kelola Barang > Impor Excel** menerima file ekspor laporan Referensi Bara
 supabase/        SQL: skema, fungsi, RLS, data contoh, migrasi
 src/
   components/    Komponen tampilan bersama (Layout, Modal, ImageUpload, ...)
-  context/       AuthContext (login, profil) dan PermintaanContext (keranjang, angka di menu)
+  context/       AuthContext (login, profil), PermintaanContext (keranjang, angka di menu), dan PerbaikanContext (mode perbaikan)
   pages/         Halaman: umum, pemohon/, admin/
   services/      Semua query Supabase, dipisah dari tampilan
   utils/         Format tanggal dan angka, kompres foto, baca dan tulis Excel

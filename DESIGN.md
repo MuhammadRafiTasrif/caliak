@@ -16,6 +16,7 @@ cara ketentuan itu diterapkan, dengan alasan satu baris per keputusan.
 - Badge status: menunggu kuning, disetujui biru, selesai hijau, ditolak merah, dibatalkan abu-abu.
 - Logo atau teks "CALIAK" di header dengan tagline "Catatan Logistik Akurat dan Informasi Ketersediaan".
 - Ikon dari lucide-react.
+- Halaman perbaikan memakai animasi.
 
 ## Design Read
 
@@ -26,7 +27,7 @@ Dial: ENERGY 2 / RHYTHM 1 / MOTION 1.
 Alasan dial: pengguna membuka aplikasi untuk menyelesaikan tugas administrasi (mengajukan,
 menyetujui, mencatat). ENERGY naik satu tingkat hanya karena warna merek lebih hidup, bukan
 karena ada hiasan tambahan. Tata letak antarhalaman sengaja seragam supaya pegawai cepat hafal
-posisi tombol. Gerak hanya pada hover, fokus, dan laci menu.
+posisi tombol. Gerak hanya pada hover, fokus, dan laci menu. Pengecualian: halaman perbaikan.
 
 ## Keputusan dan alasannya
 
@@ -40,7 +41,7 @@ posisi tombol. Gerak hanya pada hover, fokus, dan laci menu.
 | Judul halaman magenta tua | Mengikuti contoh pemilik. Memberi warna merek tanpa menambah elemen baru. |
 | Menu aktif berlatar putih dengan teks magenta | Mengikuti contoh pemilik. Kontrasnya paling kuat di atas gradasi, jadi posisi pengguna jelas. |
 | Tema terang sebagai bawaan, tema gelap lewat tombol | Ditetapkan pemilik. Pilihan diingat di browser masing-masing. Skrip kecil di `index.html` memasang tema sebelum halaman tergambar supaya tidak berkedip putih. |
-| Tombol tema di sidebar admin, header pemohon, dan halaman Masuk | Tiga tempat yang selalu terlihat di setiap peran, termasuk sebelum login. |
+| Tombol tema di sidebar admin (ikon di samping Keluar), header pemohon, dan halaman Masuk | Tiga tempat yang selalu terlihat di setiap peran, termasuk sebelum login. |
 | Tema gelap: latar biru sangat gelap, bukan hitam murni | Hitam murni dengan teks putih terlalu tajam untuk dibaca lama. Biru gelap juga masih senada dengan cyan. |
 | Tema gelap: skala warna dibalik (angka besar menjadi terang) | Kelas yang sama, misalnya `text-slate-900`, tetap berarti teks paling kuat di kedua tema. |
 | Tema gelap: gradasi memakai magenta dan cyan yang lebih gelap | Gradasi terang terlalu menyilaukan di samping latar gelap. Teks putih di atasnya tetap di atas 9:1. |
@@ -50,6 +51,8 @@ posisi tombol. Gerak hanya pada hover, fokus, dan laci menu.
 | Radius 8px untuk tombol dan input, 12px untuk kartu | Dua ukuran saja: kontrol sedikit lebih tegas dari wadah. Tidak ada elemen berbentuk pil kecuali badge. |
 | Kode unik barang ditampilkan dalam huruf tetap di label abu-abu | Kode BMN dan NUP adalah hal yang dicari dan dicocokkan pengelola barang, jadi tampilannya sama di semua layar. |
 | Target sentuh minimal 44px | Banyak pegawai memakai HP untuk mengajukan permintaan. |
+| Halaman perbaikan: kunci pas mengencangkan rak barang, berulang setiap 10 detik | Animasi diminta pemilik. Rak dan kardus dipilih karena aplikasi ini mengurus barang persediaan. Di halaman ini tidak ada tugas yang terganggu oleh gerak, dan animasi berhenti bila pengguna mematikannya di perangkat. |
+| Tombol mode perbaikan di bawah sidebar, dengan pita kuning di semua halaman admin selama aktif | Bisa dijangkau dari halaman mana pun. Pita mencegah admin lupa mematikannya, karena admin sendiri tidak melihat halaman perbaikan. |
 | Garis fokus magenta di area terang, putih di area bergradasi | Pengguna keyboard harus selalu bisa melihat posisinya. |
 
 ## Kontras (diuji dengan contrast-check.py dari antislop-human)

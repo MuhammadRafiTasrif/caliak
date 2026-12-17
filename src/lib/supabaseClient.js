@@ -23,6 +23,9 @@ export function pesanError(error) {
   if (pesan.includes('profiles_nip_key')) return 'NIP ini sudah terdaftar.'
   if (pesan.includes('items_kode_unik_key')) return 'Kode unik sudah dipakai barang lain.'
   if (pesan.includes('Failed to fetch')) return 'Tidak dapat terhubung ke server. Periksa koneksi internet.'
+  if (pesan.includes('Could not find the function')) {
+    return 'Database belum diperbarui. Jalankan file migrasi terbaru di SQL Editor Supabase.'
+  }
   if (pesan.includes('row-level security') || pesan.includes('permission denied')) {
     return 'Anda tidak punya hak untuk melakukan aksi ini.'
   }

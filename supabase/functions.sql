@@ -561,7 +561,49 @@ AS $$
     LIMIT p_batas;
 $$;
 
--- Hak menjalankan fungsi: hanya pengguna yang sudah login.
+-- Mode perbaikan. Database lama: jalankan migrasi_004 dulu, karena fungsi ini
+-- membutuhkan tabel mode_perbaikan.
+-- Status dibaca semua orang, termasuk yang belum login, karena halaman perbaikan
+-- juga menggantikan halaman Masuk. Nama admin sengaja tidak ikut dikirim.
+CREATE OR REPLACE FUNCTION status_perbaikan()
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT jsonb_build_object('aktif', aktif, 'diubah_pada', diubah_pada) FROM mode_perbaikan;
+$$;
+
+CREATE OR REPLACE FUNCTION atur_mode_perbaikan(p_aktif BOOLEAN)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    PERFORM wajib_admin();
+
+    IF p_aktif IS NULL THEN
+        RAISE EXCEPTION 'Pilih mode perbaikan dinyalakan atau dimatikan.';
+    END IF;
+
+    -- Bila statusnya sudah sama (dua admin menekan bersamaan), waktu mulai
+    -- yang pertama dipertahankan.
+    UPDATE mode_perbaikan
+    SET aktif = p_aktif, diubah_pada = now(), diubah_oleh = auth.uid()
+    WHERE aktif <> p_aktif;
+
+    RETURN status_perbaikan();
+END;
+$$;
+
+-- Hak menjalankan fungsi: hanya pengguna yang sudah login, kecuali
+-- status_perbaikan() yang juga dibaca pengunjung yang belum login.
+REVOKE EXECUTE ON FUNCTION status_perbaikan(), atur_mode_perbaikan(BOOLEAN) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION status_perbaikan() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION atur_mode_perbaikan(BOOLEAN) TO authenticated;
+
 REVOKE EXECUTE ON FUNCTION
     ringkasan_dashboard(), barang_stok_menipis(INTEGER),
     atur_ulang_sandi(UUID, TEXT),
