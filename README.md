@@ -75,7 +75,11 @@ Buka `http://localhost:5173`. Perintah dijalankan dari folder `caliak` (folder y
 2. Di **Environment Variables**, isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` dengan nilai yang sama seperti di `.env`, lalu **Deploy**.
 3. Di Supabase, **Authentication > URL Configuration**: ganti **Site URL** dengan alamat Vercel (misalnya `https://caliak.vercel.app`), dan tambahkan alamat itu di **Redirect URLs**.
 
-`vercel.json` mengarahkan semua alamat ke `index.html`, sehingga halaman seperti `/katalog` bisa dibuka langsung dan di-refresh tanpa error 404. Setiap `git push` ke branch `main` otomatis memicu deploy ulang.
+`vercel.json` mengarahkan semua alamat ke `index.html` (kecuali `/api/...`), sehingga halaman seperti `/katalog` bisa dibuka langsung dan di-refresh tanpa error 404. Setiap `git push` ke branch `main` otomatis memicu deploy ulang.
+
+### Supabase tetap aktif
+
+Supabase paket gratis mem-pause proyek yang tidak dipakai 7 hari. Vercel Cron memanggil `api/jaga-aktif.js` setiap hari pukul 08.00 WIB (01.00 UTC), dan fungsi itu membaca database lewat `status_perbaikan`. Riwayatnya bisa dilihat di Vercel: **Settings > Cron Jobs**. Agar alamat `/api/jaga-aktif` tidak bisa dipanggil orang lain, isi `CRON_SECRET` di Environment Variables Vercel dengan teks acak; Vercel Cron mengirimkannya otomatis.
 
 ## Akun
 
