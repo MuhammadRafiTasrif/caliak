@@ -7,16 +7,17 @@ export default function DetailBarang({ barang, onTutup, children }) {
   return (
     <Modal terbuka={Boolean(barang)} onTutup={onTutup} judul={barang?.nama} lebar="max-w-2xl">
       {barang && (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
+          {/* Di HP foto dibuat pendek supaya detail dan tombol pilih terlihat tanpa menggulir. */}
           <FotoBarang url={barang.foto_url} nama={barang.nama} utuh
-            className={barang.foto_url ? 'h-64 w-full sm:h-96' : 'h-40 w-full'} />
-          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            className={barang.foto_url ? 'h-44 w-full sm:h-80' : 'h-20 w-full sm:h-32'} />
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:gap-x-6 sm:text-base">
             <Baris label="Stok"><StokBarang barang={barang} /></Baris>
-            <Baris label="Kode barang"><KodeBarang kode={barang.kode_unik} /></Baris>
             <Baris label="Kategori">{barang.kategori?.nama || 'Tanpa kategori'}</Baris>
+            <Baris label="Kode barang"><KodeBarang kode={barang.kode_unik} /></Baris>
             {barang.lokasi && <Baris label="Lokasi">{barang.lokasi}</Baris>}
             {barang.deskripsi && (
-              <div className="sm:col-span-2">
+              <div className="col-span-2">
                 <Baris label="Deskripsi"><span className="whitespace-pre-line">{barang.deskripsi}</span></Baris>
               </div>
             )}
@@ -31,7 +32,7 @@ export default function DetailBarang({ barang, onTutup, children }) {
 function Baris({ label, children }) {
   return (
     <div>
-      <dt className="text-sm text-slate-600">{label}</dt>
+      <dt className="text-xs text-slate-600 sm:text-sm">{label}</dt>
       <dd className="mt-0.5 text-slate-900">{children}</dd>
     </div>
   )
