@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { AlertTriangle, Pencil, Search, UserCheck, Users } from 'lucide-react'
+import { AlertTriangle, Pencil, Search, Undo2, UserCheck, UserX, Users } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import EmptyState from '../../components/EmptyState'
 import Loading from '../../components/Loading'
@@ -11,7 +11,7 @@ import FormAkun from '../../components/pengguna/FormAkun'
 import { useAuth } from '../../context/AuthContext'
 import { usePermintaan } from '../../context/PermintaanContext'
 import { pesanError } from '../../lib/supabaseClient'
-import { ambilDaftarPengguna, ubahPengguna } from '../../services/userService'
+import { ambilDaftarPengguna, pulihkanPendaftaran, tolakPendaftaran, ubahPengguna } from '../../services/userService'
 import { formatAngka, formatTanggal } from '../../utils/format'
 import useTunda from '../../utils/useTunda'
 import useHalaman from '../../utils/useHalaman'
@@ -19,13 +19,30 @@ import useHalaman from '../../utils/useHalaman'
 const UKURAN = 30
 const TAB = [
   ['menunggu', 'Menunggu verifikasi'],
+  ['ditolak', 'Ditolak'],
   ['terverifikasi', 'Terverifikasi'],
   ['admin', 'Admin'],
   ['', 'Semua'],
 ]
 
 // Setiap aksi: perubahan data, judul konfirmasi, penjelasan, dan gaya tombol.
+// Tolak dan pulihkan lewat fungsi database (`jalankan`), bukan `ubah`.
 const AKSI = {
+  tolak: {
+    jalankan: (p, alasan) => tolakPendaftaran(p.id, alasan),
+    judul: (n) => `Tolak pendaftaran ${n}?`,
+    pesan: 'Akun tidak dihapus, tetapi tidak bisa dipakai. Pemiliknya melihat alasan ini saat masuk. Penolakan bisa dipulihkan dari tab Ditolak.',
+    label: 'Ya, tolak',
+    varian: 'bahaya',
+    perluAlasan: true,
+  },
+  pulihkan: {
+    jalankan: (p) => pulihkanPendaftaran(p.id),
+    judul: (n) => `Pulihkan pendaftaran ${n}?`,
+    pesan: 'Akun kembali ke antrean Menunggu verifikasi. Akun belum bisa dipakai sampai diverifikasi.',
+    label: 'Ya, pulihkan',
+    varian: 'primer',
+  },
   verifikasi: {
     ubah: { is_verified: true },
     judul: (n) => `Verifikasi akun ${n}?`,
@@ -69,6 +86,7 @@ export default function KelolaPengguna() {
   const [memuat, setMemuat] = useState(true)
   const [error, setError] = useState('')
   const [aksi, setAksi] = useState(null) // { jenis, pengguna }
+  const [alasan, setAlasan] = useState('')
   const [memproses, setMemproses] = useState(false)
   const [diubah, setDiubah] = useState(null)
   const [formSibuk, setFormSibuk] = useState(false)
@@ -95,7 +113,9 @@ export default function KelolaPengguna() {
   async function jalankan() {
     setMemproses(true)
     try {
-      await ubahPengguna(aksi.pengguna.id, AKSI[aksi.jenis].ubah)
+      const aturan = AKSI[aksi.jenis]
+      if (aturan.jalankan) await aturan.jalankan(aksi.pengguna, alasan.trim())
+      else await ubahPengguna(aksi.pengguna.id, aturan.ubah)
       toast.success('Perubahan akun disimpan.')
       setAksi(null)
       muat()
@@ -108,6 +128,11 @@ export default function KelolaPengguna() {
   }
 
   const aturanAksi = aksi ? AKSI[aksi.jenis] : null
+
+  function bukaAksi(jenis, pengguna) {
+    setAlasan('')
+    setAksi({ jenis, pengguna })
+  }
 
   return (
     <>
@@ -146,6 +171,9 @@ export default function KelolaPengguna() {
           {status === 'menunggu' && !cariTertunda ? (
             <EmptyState ikon={UserCheck} judul="Tidak ada akun yang menunggu verifikasi"
               pesan="Pegawai yang baru mendaftar di halaman Daftar akan muncul di sini." />
+          ) : status === 'ditolak' && !cariTertunda ? (
+            <EmptyState ikon={UserX} judul="Belum ada pendaftaran yang ditolak"
+              pesan="Akun yang ditolak dari tab Menunggu verifikasi muncul di sini dan bisa dipulihkan." />
           ) : (
             <EmptyState ikon={Users} judul="Tidak ada pengguna yang cocok" pesan="Ubah kata pencarian atau pilih tab lain." />
           )}
@@ -160,35 +188,55 @@ export default function KelolaPengguna() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-slate-900">{p.nama}</p>
                     {p.role === 'admin' && <span className="rounded bg-primer-100 px-1.5 py-0.5 text-xs font-medium text-primer-800">Admin</span>}
-                    {!p.is_verified && <span className="rounded bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:text-amber-200">Belum diverifikasi</span>}
+                    {p.ditolak_pada ? (
+                      <span className="rounded bg-red-100 dark:bg-red-900/50 px-1.5 py-0.5 text-xs font-medium text-red-900 dark:text-red-200">Ditolak</span>
+                    ) : !p.is_verified && (
+                      <span className="rounded bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:text-amber-200">Belum diverifikasi</span>
+                    )}
                     {p.id === user.id && <span className="text-xs text-slate-600">(akun Anda)</span>}
                   </div>
                   <p className="mt-0.5 break-all text-slate-700">{p.email ?? '-'}</p>
                   <p className="text-slate-600">
                     NIP {p.nip ?? '-'}, {p.unit_kerja ?? 'unit kerja belum diisi'}. Mendaftar {formatTanggal(p.created_at)}.
                   </p>
+                  {p.ditolak_pada && (
+                    <p className="mt-1 text-slate-700">
+                      Ditolak {formatTanggal(p.ditolak_pada)}: {p.alasan_ditolak}
+                    </p>
+                  )}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
                   <button type="button" className="btn-sekunder" onClick={() => setDiubah(p)}>
                     <Pencil className="h-4 w-4" aria-hidden="true" />
                     Ubah
                   </button>
-                  {p.id !== user.id && (!p.is_verified ? (
-                      <button type="button" className="btn-primer" onClick={() => setAksi({ jenis: 'verifikasi', pengguna: p })}>
-                        Verifikasi
+                  {p.id !== user.id && (p.ditolak_pada ? (
+                      <button type="button" className="btn-sekunder" onClick={() => bukaAksi('pulihkan', p)}>
+                        <Undo2 className="h-4 w-4" aria-hidden="true" />
+                        Pulihkan
                       </button>
+                    ) : !p.is_verified ? (
+                      <>
+                        <button type="button" className="btn-sekunder text-red-700 dark:text-red-400" onClick={() => bukaAksi('tolak', p)}>
+                          <UserX className="h-4 w-4" aria-hidden="true" />
+                          Tolak
+                        </button>
+                        <button type="button" className="btn-primer" onClick={() => bukaAksi('verifikasi', p)}>
+                          Verifikasi
+                        </button>
+                      </>
                     ) : (
                       <>
                         {p.role === 'admin' ? (
-                          <button type="button" className="btn-sekunder" onClick={() => setAksi({ jenis: 'jadikanPemohon', pengguna: p })}>
+                          <button type="button" className="btn-sekunder" onClick={() => bukaAksi('jadikanPemohon', p)}>
                             Cabut hak admin
                           </button>
                         ) : (
-                          <button type="button" className="btn-sekunder" onClick={() => setAksi({ jenis: 'jadikanAdmin', pengguna: p })}>
+                          <button type="button" className="btn-sekunder" onClick={() => bukaAksi('jadikanAdmin', p)}>
                             Jadikan admin
                           </button>
                         )}
-                        <button type="button" className="btn-sekunder text-red-700 dark:text-red-400" onClick={() => setAksi({ jenis: 'cabut', pengguna: p })}>
+                        <button type="button" className="btn-sekunder text-red-700 dark:text-red-400" onClick={() => bukaAksi('cabut', p)}>
                           Cabut verifikasi
                         </button>
                       </>
@@ -226,9 +274,18 @@ export default function KelolaPengguna() {
         labelKonfirmasi={aturanAksi?.label}
         varian={aturanAksi?.varian}
         memproses={memproses}
+        konfirmasiNonaktif={aturanAksi?.perluAlasan && !alasan.trim()}
         onKonfirmasi={jalankan}
         onBatal={() => setAksi(null)}
-      />
+      >
+        {aturanAksi?.perluAlasan && (
+          <>
+            <label htmlFor="alasanTolak" className="label">Alasan penolakan (wajib)</label>
+            <textarea id="alasanTolak" rows={3} maxLength={500} value={alasan} onChange={(e) => setAlasan(e.target.value)}
+              className="input" placeholder="Contoh: bukan pegawai BPS Kabupaten Pasaman" />
+          </>
+        )}
+      </ConfirmModal>
     </>
   )
 }

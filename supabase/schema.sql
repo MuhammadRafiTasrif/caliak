@@ -13,7 +13,10 @@ CREATE TABLE profiles (
     unit_kerja  TEXT,
     role        TEXT NOT NULL DEFAULT 'pemohon' CHECK (role IN ('pemohon', 'admin')),
     is_verified BOOLEAN NOT NULL DEFAULT false,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Diisi bila admin menolak pendaftaran akun yang belum diverifikasi.
+    ditolak_pada   TIMESTAMPTZ,
+    alasan_ditolak TEXT
 );
 
 CREATE TABLE categories (
@@ -199,6 +202,25 @@ $$;
 CREATE TRIGGER profiles_cegah_ubah_sendiri
     BEFORE UPDATE ON profiles
     FOR EACH ROW EXECUTE FUNCTION cegah_ubah_akun_sendiri();
+
+-- Akun yang diverifikasi tidak lagi berstatus ditolak, lewat jalan mana pun
+-- verifikasinya dilakukan.
+CREATE OR REPLACE FUNCTION bersihkan_penolakan()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF NEW.is_verified THEN
+        NEW.ditolak_pada := NULL;
+        NEW.alasan_ditolak := NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER profiles_bersihkan_penolakan
+    BEFORE UPDATE ON profiles
+    FOR EACH ROW EXECUTE FUNCTION bersihkan_penolakan();
 
 -- Usulan barang yang stoknya habis (item_id terisi) atau belum ada di
 -- katalog (item_id kosong). Diproses admin lewat Pengadaan Barang/Jasa (PBJ),

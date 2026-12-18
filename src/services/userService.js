@@ -1,13 +1,16 @@
 import { supabase } from '../lib/supabaseClient'
 
 const KOLOM_PROFIL = 'id, email, nip, nama, unit_kerja, role, is_verified, created_at'
+const KOLOM_PENOLAKAN = 'ditolak_pada, alasan_ditolak'
+
+// Kolom penolakan baru ada setelah migrasi_009. Sebelum itu query dijalankan
+// ulang tanpa kolom dan filternya, supaya halaman tetap terbuka.
+const belumMigrasi009 = (error) => error?.message?.includes('ditolak_pada')
 
 export async function ambilProfil(userId) {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, nip, nama, unit_kerja, role, is_verified')
-    .eq('id', userId)
-    .maybeSingle()
+  const ambil = (kolom) => supabase.from('profiles').select(kolom).eq('id', userId).maybeSingle()
+  let { data, error } = await ambil(`id, nip, nama, unit_kerja, role, is_verified, ${KOLOM_PENOLAKAN}`)
+  if (belumMigrasi009(error)) ({ data, error } = await ambil('id, nip, nama, unit_kerja, role, is_verified'))
   if (error) throw error
   return data
 }
@@ -29,11 +32,28 @@ export async function gantiKataSandi({ email, sandiLama, sandiBaru }) {
   if (error) throw error
 }
 
-// Untuk admin. status: 'menunggu' | 'terverifikasi' | 'admin' | ''
-export async function ambilDaftarPengguna({ status = '', cari = '', halaman = 1, ukuran = 30 } = {}) {
+// Untuk admin. status: 'menunggu' | 'ditolak' | 'terverifikasi' | 'admin' | ''
+// 'menunggu' tidak memuat akun yang pendaftarannya ditolak.
+export async function ambilDaftarPengguna(opsi = {}) {
+  try {
+    return await daftarPengguna(opsi, true)
+  } catch (err) {
+    if (!belumMigrasi009(err)) throw err
+    if (opsi.status === 'ditolak') throw new Error('Database belum diperbarui. Jalankan file migrasi terbaru di SQL Editor Supabase.')
+    return daftarPengguna(opsi, false)
+  }
+}
+
+async function daftarPengguna({ status = '', cari = '', halaman = 1, ukuran = 30 }, adaPenolakan) {
   const dari = (halaman - 1) * ukuran
-  let query = supabase.from('profiles').select(KOLOM_PROFIL, { count: 'exact' })
-  if (status === 'menunggu') query = query.eq('is_verified', false)
+  let query = supabase
+    .from('profiles')
+    .select(adaPenolakan ? `${KOLOM_PROFIL}, ${KOLOM_PENOLAKAN}` : KOLOM_PROFIL, { count: 'exact' })
+  if (status === 'menunggu') {
+    query = query.eq('is_verified', false)
+    if (adaPenolakan) query = query.is('ditolak_pada', null)
+  }
+  if (status === 'ditolak') query = query.eq('is_verified', false).not('ditolak_pada', 'is', null)
   if (status === 'terverifikasi') query = query.eq('is_verified', true)
   if (status === 'admin') query = query.eq('role', 'admin')
 
@@ -54,17 +74,33 @@ export async function ubahPengguna(id, perubahan) {
   if (error) throw error
 }
 
+// Hanya admin, untuk akun yang belum diverifikasi. Akun tidak dihapus.
+export async function tolakPendaftaran(id, alasan) {
+  const { error } = await supabase.rpc('tolak_pendaftaran', { p_user_id: id, p_alasan: alasan })
+  if (error) throw error
+}
+
+// Akun yang ditolak kembali ke antrean verifikasi.
+export async function pulihkanPendaftaran(id) {
+  const { error } = await supabase.rpc('pulihkan_pendaftaran', { p_user_id: id })
+  if (error) throw error
+}
+
 // Hanya admin. Lewat fungsi database karena aplikasi tidak memegang kunci service role.
 export async function aturUlangSandi(id, sandiBaru) {
   const { error } = await supabase.rpc('atur_ulang_sandi', { p_user_id: id, p_sandi_baru: sandiBaru })
   if (error) throw error
 }
 
+// Akun yang menunggu verifikasi, tanpa yang pendaftarannya sudah ditolak.
 export async function hitungBelumVerifikasi() {
-  const { count, error } = await supabase
-    .from('profiles')
-    .select('id', { count: 'exact', head: true })
-    .eq('is_verified', false)
+  const hitung = (adaPenolakan) => {
+    const query = supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('is_verified', false)
+    return adaPenolakan ? query.is('ditolak_pada', null) : query
+  }
+  let { count, error } = await hitung(true)
+  // Permintaan HEAD tidak membawa pesan error, jadi bila gagal dicoba lagi tanpa filter penolakan.
+  if (error) ({ count, error } = await hitung(false))
   if (error) throw error
   return count ?? 0
 }

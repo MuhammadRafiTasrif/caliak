@@ -786,6 +786,62 @@ BEGIN
 END;
 $$;
 
+-- Database lama: jalankan migrasi_009 dulu (kolom ditolak_pada).
+-- Admin menolak pendaftaran akun yang belum diverifikasi, dengan alasan.
+-- Akun tidak dihapus: pemiliknya tetap bisa masuk, tetapi berhenti di
+-- halaman tunggu dan membaca alasannya di sana.
+CREATE OR REPLACE FUNCTION tolak_pendaftaran(p_user_id UUID, p_alasan TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_terverifikasi BOOLEAN;
+BEGIN
+    PERFORM wajib_admin();
+
+    IF p_user_id = auth.uid() THEN
+        RAISE EXCEPTION 'Anda tidak bisa menolak akun Anda sendiri.';
+    END IF;
+    IF length(trim(COALESCE(p_alasan, ''))) = 0 THEN
+        RAISE EXCEPTION 'Alasan penolakan wajib diisi.';
+    END IF;
+    IF length(p_alasan) > 500 THEN
+        RAISE EXCEPTION 'Alasan paling panjang 500 huruf.';
+    END IF;
+
+    SELECT is_verified INTO v_terverifikasi FROM profiles WHERE id = p_user_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Akun tidak ditemukan.';
+    END IF;
+    IF v_terverifikasi THEN
+        RAISE EXCEPTION 'Akun ini sudah diverifikasi. Pakai Cabut verifikasi bila akun tidak boleh dipakai lagi.';
+    END IF;
+
+    UPDATE profiles SET ditolak_pada = now(), alasan_ditolak = trim(p_alasan) WHERE id = p_user_id;
+END;
+$$;
+
+-- Admin membatalkan penolakan: akun kembali ke antrean verifikasi.
+CREATE OR REPLACE FUNCTION pulihkan_pendaftaran(p_user_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    PERFORM wajib_admin();
+
+    UPDATE profiles SET ditolak_pada = NULL, alasan_ditolak = NULL
+    WHERE id = p_user_id AND ditolak_pada IS NOT NULL;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Akun ini tidak sedang ditolak.';
+    END IF;
+END;
+$$;
+
 -- Angka ringkasan Dashboard admin. Tanpa SECURITY DEFINER: RLS tetap
 -- berlaku, jadi hanya admin yang mendapat angka lengkap.
 CREATE OR REPLACE FUNCTION ringkasan_dashboard()
@@ -869,6 +925,7 @@ GRANT EXECUTE ON FUNCTION atur_mode_perbaikan(BOOLEAN) TO authenticated;
 REVOKE EXECUTE ON FUNCTION
     ringkasan_dashboard(), barang_stok_menipis(INTEGER),
     atur_ulang_sandi(UUID, TEXT),
+    tolak_pendaftaran(UUID, TEXT), pulihkan_pendaftaran(UUID),
     is_admin(), is_verified_user(), wajib_admin(),
     impor_barang(JSONB, JSONB),
     tambah_barang_masuk(UUID, INTEGER, TEXT, TEXT, TEXT, DATE),
@@ -887,6 +944,7 @@ FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION
     ringkasan_dashboard(), barang_stok_menipis(INTEGER),
     atur_ulang_sandi(UUID, TEXT),
+    tolak_pendaftaran(UUID, TEXT), pulihkan_pendaftaran(UUID),
     is_admin(), is_verified_user(),
     impor_barang(JSONB, JSONB),
     tambah_barang_masuk(UUID, INTEGER, TEXT, TEXT, TEXT, DATE),
@@ -905,5 +963,5 @@ TO authenticated;
 -- Fungsi trigger, tidak untuk dipanggil langsung.
 -- cegah_ubah_akun_sendiri dibuat di schema.sql (atau migrasi_002), jadi
 -- jalankan file itu dulu sebelum file ini.
-REVOKE EXECUTE ON FUNCTION set_updated_at(), handle_new_user(), cegah_ubah_akun_sendiri()
+REVOKE EXECUTE ON FUNCTION set_updated_at(), handle_new_user(), cegah_ubah_akun_sendiri(), bersihkan_penolakan()
 FROM PUBLIC, anon, authenticated;

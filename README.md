@@ -38,6 +38,7 @@ Di **SQL Editor**, buka **New query** untuk setiap file, tempel seluruh isinya, 
 - `supabase/migrasi_006_barang_diterima.sql` (status Diterima). Isi tabel yang sudah ada tidak diubah; permintaan yang sudah disetujui tetap Disetujui sampai ditandai diterima
 - `supabase/migrasi_007_ubah_profil_saya.sql` (halaman Profil Saya). Hanya menambah satu fungsi, isi tabel tidak diubah
 - `supabase/migrasi_008_usulan_pengadaan.sql` (Usulan Pengadaan). Menambah tabel dan fungsi baru, isi tabel yang sudah ada tidak diubah
+- `supabase/migrasi_009_tolak_pendaftaran.sql` (tolak pendaftaran di Kelola Pengguna). Menambah dua kolom kosong di `profiles` dan dua fungsi, tidak ada akun yang diubah atau dihapus
 
 ### 3. Atur login di Supabase
 
