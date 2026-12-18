@@ -3,7 +3,7 @@ import StatusBadge, { LABEL_USULAN } from '../StatusBadge'
 import { FotoBisaDiperbesar, KodeBarang } from '../barang/TampilanBarang'
 import { formatAngka, formatWaktu } from '../../utils/format'
 
-// Barang yang diusulkan: dari katalog (stok habis) atau barang baru.
+// Barang yang diusulkan: tambah stok barang katalog, atau barang baru.
 export function BarangUsulan({ usulan, besar = false }) {
   const u = usulan
   return (
@@ -23,7 +23,7 @@ export function BarangUsulan({ usulan, besar = false }) {
           {u.item_id ? (
             <>
               {u.barang && <KodeBarang kode={u.barang.kode_unik} />}
-              <span>Stok habis</span>
+              <span>Tambah stok</span>
             </>
           ) : (
             <span className="rounded bg-primer-50 px-1.5 py-0.5 text-xs font-medium text-primer-800">Belum ada di katalog</span>

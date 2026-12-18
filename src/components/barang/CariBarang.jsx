@@ -41,7 +41,7 @@ export default function CariBarang({ labelId, error, hanyaTersedia = false, kecu
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
         <input type="search" value={cari} onChange={(e) => setCari(e.target.value)} aria-labelledby={labelId}
-          className={`input pl-9 pr-11 ${error ? 'input-error' : ''}`} placeholder="Ketik nama atau kode unik barang" />
+          className={`input pl-9 pr-11 [&::-webkit-search-cancel-button]:appearance-none ${error ? 'input-error' : ''}`} placeholder="Ketik nama atau kode unik barang" />
         {cari && (
           <button type="button" onClick={() => setCari('')} aria-label="Kosongkan pencarian"
             className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-slate-500 hover:text-slate-700">

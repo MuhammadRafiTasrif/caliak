@@ -351,7 +351,7 @@ function DaftarUsulan({ onDimuat }) {
       ) : daftar.length === 0 ? (
         <div className="kartu">
           <EmptyState ikon={PackagePlus} judul="Belum ada usulan pengadaan"
-            pesan="Barang yang stoknya habis atau belum ada di katalog bisa diusulkan untuk dibeli lewat Katalog."
+            pesan="Usulkan tambah stok atau barang yang belum ada di katalog lewat menu Ajukan."
             aksi={<Link to="/katalog" className="btn-primer">Buka Katalog</Link>} />
         </div>
       ) : (

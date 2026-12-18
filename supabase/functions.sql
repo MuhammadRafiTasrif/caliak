@@ -493,8 +493,9 @@ $$;
 
 -- Usulan pengadaan. Database lama: jalankan migrasi_008 dulu (tabel usulan).
 -- Pengguna mengusulkan pengadaan barang.
---   Barang katalog yang stoknya habis: isi p_item_id. Nama dan satuan diambil
---   dari katalog, p_nama_barang dan p_satuan diabaikan.
+--   Barang yang sudah ada di katalog (stok habis atau perlu ditambah, sejak
+--   migrasi_011): isi p_item_id. Nama dan satuan diambil dari katalog,
+--   p_nama_barang dan p_satuan diabaikan.
 --   Barang yang belum ada di katalog: p_item_id NULL, nama dan satuan wajib.
 --   p_foto_url (opsional, migrasi_010): foto contoh barang yang sudah diunggah
 --   pengguna ke foto-barang/usulan/<id pengguna>/.
@@ -535,12 +536,9 @@ BEGIN
     END IF;
 
     IF p_item_id IS NOT NULL THEN
-        SELECT nama, satuan, stok INTO v_barang FROM items WHERE id = p_item_id AND is_active;
+        SELECT nama, satuan INTO v_barang FROM items WHERE id = p_item_id AND is_active;
         IF NOT FOUND THEN
             RAISE EXCEPTION 'Barang tidak ditemukan di katalog.';
-        END IF;
-        IF v_barang.stok > 0 THEN
-            RAISE EXCEPTION 'Stok "%" masih ada. Ajukan lewat permintaan biasa.', v_barang.nama;
         END IF;
         v_nama := v_barang.nama;
         v_satuan := v_barang.satuan;

@@ -48,6 +48,8 @@ export async function buatUsulan({ itemId = null, namaBarang = null, spesifikasi
   })
   if (error) {
     if (fotoUrl) await hapusFoto(fotoUrl)
+    // Sebelum migrasi_011, barang katalog yang stoknya masih ada ditolak database.
+    if (error.message?.includes('Ajukan lewat permintaan biasa')) throw new Error(PESAN_MIGRASI)
     throw error
   }
   return data

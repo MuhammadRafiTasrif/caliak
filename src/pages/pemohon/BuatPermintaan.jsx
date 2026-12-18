@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { AlertTriangle, LayoutGrid, Loader2, Minus, PackagePlus, Plus, Send, ShoppingBasket, Trash2 } from 'lucide-react'
+import { AlertTriangle, LayoutGrid, Loader2, Minus, PackagePlus, PackageSearch, Plus, Send, ShoppingBasket, Trash2 } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import EmptyState from '../../components/EmptyState'
 import Loading from '../../components/Loading'
@@ -22,8 +22,9 @@ export default function BuatPermintaan() {
   const [tanggal, setTanggal] = useState(hariIni())
   const [errors, setErrors] = useState({})
   const [mengirim, setMengirim] = useState(false)
-  const [usulBaru, setUsulBaru] = useState(false)
-  const formUsulan = usulBaru && <FormUsulan onTutup={() => setUsulBaru(false)} />
+  // Jenis usulan yang sedang dibuka: 'katalog' (tambah stok) atau 'baru'.
+  const [usul, setUsul] = useState(null)
+  const formUsulan = usul && <FormUsulan jenisAwal={usul} onTutup={() => setUsul(null)} />
 
   // Perbarui nama dan stok isi keranjang dari database, sekali saat halaman dibuka.
   useEffect(() => {
@@ -105,20 +106,15 @@ export default function BuatPermintaan() {
         <PageHeader judul="Buat Permintaan" />
         <div className="kartu">
           <EmptyState ikon={ShoppingBasket} judul="Belum ada barang yang dipilih"
-            pesan="Pilih barang dan jumlahnya di Katalog, lalu kembali ke halaman ini untuk mengajukan. Barang yang belum ada di katalog bisa diusulkan untuk dibeli."
+            pesan="Pilih barang dan jumlahnya di Katalog, lalu kembali ke halaman ini untuk mengajukan."
             aksi={
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Link to="/katalog" className="btn-primer">
-                  <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                  Buka Katalog
-                </Link>
-                <button type="button" className="btn-sekunder" onClick={() => setUsulBaru(true)}>
-                  <PackagePlus className="h-4 w-4" aria-hidden="true" />
-                  Usulkan barang baru
-                </button>
-              </div>
+              <Link to="/katalog" className="btn-primer">
+                <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                Buka Katalog
+              </Link>
             } />
         </div>
+        <div className="kartu mt-4"><PilihanUsulan onPilih={setUsul} /></div>
         {formUsulan}
       </>
     )
@@ -187,13 +183,7 @@ export default function BuatPermintaan() {
               </li>
             ))}
           </ul>
-          <div className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-slate-600">Barang yang Anda butuhkan belum ada di katalog?</p>
-            <button type="button" className="btn-sekunder" onClick={() => setUsulBaru(true)}>
-              <PackagePlus className="h-4 w-4" aria-hidden="true" />
-              Usulkan barang baru
-            </button>
-          </div>
+          <div className="border-t border-slate-100"><PilihanUsulan onPilih={setUsul} /></div>
         </section>
 
         <section className="kartu space-y-4 p-5" aria-labelledby="judul-detail">
@@ -219,5 +209,26 @@ export default function BuatPermintaan() {
       </form>
       {formUsulan}
     </>
+  )
+}
+
+// Dua jalan usulan pengadaan: tambah stok barang yang sudah ada di katalog,
+// atau barang yang belum ada. Stok tidak berubah sampai barangnya dibeli PBJ.
+function PilihanUsulan({ onPilih }) {
+  return (
+    <div className="px-5 py-4">
+      <h2 className="font-semibold text-slate-900">Usulkan pengadaan</h2>
+      <p className="mt-0.5 text-sm text-slate-600">Untuk barang yang stoknya perlu ditambah, atau yang belum ada di katalog.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <button type="button" className="btn-sekunder justify-start text-left" onClick={() => onPilih('katalog')}>
+          <PackageSearch className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Sudah ada di katalog
+        </button>
+        <button type="button" className="btn-sekunder justify-start text-left" onClick={() => onPilih('baru')}>
+          <PackagePlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+          Belum ada di katalog
+        </button>
+      </div>
+    </div>
   )
 }

@@ -4,15 +4,21 @@ import { Loader2, Send } from 'lucide-react'
 import Modal from '../Modal'
 import ImageUpload from '../ImageUpload'
 import { useAuth } from '../../context/AuthContext'
-import { FotoBarang, KodeBarang } from '../barang/TampilanBarang'
+import { FotoBarang, KodeBarang, StokBarang } from '../barang/TampilanBarang'
+import CariBarang from '../barang/CariBarang'
 import { pesanError } from '../../lib/supabaseClient'
 import { buatUsulan } from '../../services/usulanService'
 
-// Form usulan pengadaan. `barang` diisi untuk barang katalog yang stoknya
-// habis; tanpa `barang`, pengguna mengusulkan barang yang belum ada di katalog.
+// Form usulan pengadaan. `barang` diisi bila dibuka dari kartu barang yang
+// stoknya habis. Tanpa `barang`, pengguna memilih sendiri: tambah stok barang
+// yang sudah ada di katalog, atau barang yang belum ada. `jenisAwal` memilih
+// salah satunya saat form dibuka ('katalog' | 'baru').
 // Dipasang hanya saat dibuka, jadi isiannya selalu mulai kosong.
-export default function FormUsulan({ barang = null, onTutup }) {
-  const baru = !barang
+export default function FormUsulan({ barang: barangTetap = null, jenisAwal = 'baru', onTutup }) {
+  const [jenis, setJenis] = useState(barangTetap ? 'katalog' : jenisAwal)
+  const [barangDipilih, setBarangDipilih] = useState(null)
+  const barang = barangTetap ?? (jenis === 'katalog' ? barangDipilih : null)
+  const baru = jenis === 'baru'
   const [isi, setIsi] = useState({ nama: '', spesifikasi: '', jumlah: '1', satuan: '', keperluan: '' })
   const [galat, setGalat] = useState({})
   const [mengirim, setMengirim] = useState(false)
@@ -29,6 +35,7 @@ export default function FormUsulan({ barang = null, onTutup }) {
     e.preventDefault()
     const g = {}
     const jumlah = Number(isi.jumlah)
+    if (!baru && !barang) g.barang = 'Cari dan pilih barangnya dari katalog.'
     if (baru && isi.nama.trim().length < 3) g.nama = 'Nama barang minimal 3 huruf.'
     if (baru && !isi.satuan.trim()) g.satuan = 'Isi satuan, misalnya buah atau rim.'
     if (!Number.isInteger(jumlah) || jumlah <= 0) g.jumlah = 'Isi 1 atau lebih.'
@@ -59,18 +66,62 @@ export default function FormUsulan({ barang = null, onTutup }) {
 
   return (
     <Modal terbuka onTutup={onTutup} terkunci={mengirim} tutupDiLuar={false}
-      judul={baru ? 'Usulkan barang baru' : 'Usulkan pengadaan'}
-      keterangan={baru
-        ? 'Untuk barang yang belum ada di katalog. Admin akan meneruskannya ke Pengadaan Barang/Jasa (PBJ).'
-        : 'Stok barang ini habis. Admin akan meneruskan usulan Anda ke Pengadaan Barang/Jasa (PBJ).'}>
+      judul="Usulkan pengadaan"
+      keterangan={barangTetap
+        ? 'Stok barang ini habis. Admin akan meneruskan usulan Anda ke Pengadaan Barang/Jasa (PBJ).'
+        : 'Admin meneruskan usulan ke Pengadaan Barang/Jasa (PBJ).'}>
       <form onSubmit={kirim} className="space-y-4" noValidate>
+        {!barangTetap && (
+          <div>
+            <p className="label" id="usulanJenisLabel">Apakah barangnya sudah ada di katalog?</p>
+            <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-300" role="group" aria-labelledby="usulanJenisLabel">
+              {[['katalog', 'Sudah ada'], ['baru', 'Belum ada']].map(([nilai, label]) => (
+                <button key={nilai} type="button" aria-pressed={jenis === nilai}
+                  onClick={() => {
+                    setJenis(nilai)
+                    setGalat({})
+                  }}
+                  className={`min-h-11 px-2 text-sm font-medium transition-colors ${
+                    jenis === nilai ? 'latar-merek-datar text-white' : 'text-slate-700 hover:bg-slate-100'
+                  }`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-sm text-slate-600">
+              {baru
+                ? 'Tulis nama dan satuan barang yang belum ada di katalog.'
+                : 'Pilih barangnya untuk mengusulkan tambahan stok, juga bila stoknya masih ada.'}
+            </p>
+          </div>
+        )}
+
+        {!baru && !barang && (
+          <div>
+            <p className="label" id="usulanCariLabel">Cari barang di katalog</p>
+            <CariBarang labelId="usulanCariLabel" error={galat.barang} onPilih={(b) => {
+              setBarangDipilih(b)
+              if (galat.barang) setGalat(({ barang: _, ...sisa }) => sisa)
+            }} />
+          </div>
+        )}
+
         {barang && (
           <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">
             <FotoBarang url={barang.foto_url} nama={barang.nama} className="h-12 w-12" />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="font-medium text-slate-900">{barang.nama}</p>
-              <KodeBarang kode={barang.kode_unik} />
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                <KodeBarang kode={barang.kode_unik} />
+                <span>Stok sekarang</span>
+                <StokBarang barang={barang} />
+              </div>
             </div>
+            {!barangTetap && (
+              <button type="button" className="btn-sekunder shrink-0 px-3" onClick={() => setBarangDipilih(null)}>
+                Ganti
+              </button>
+            )}
           </div>
         )}
 
@@ -92,9 +143,9 @@ export default function FormUsulan({ barang = null, onTutup }) {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="usulanJumlah" className="label">Jumlah{barang && ` (${barang.satuan})`}</label>
+            <label htmlFor="usulanJumlah" className="label">{baru ? 'Jumlah' : 'Jumlah yang diusulkan'}{barang && ` (${barang.satuan})`}</label>
             <input id="usulanJumlah" type="number" min="1" step="1" inputMode="numeric" value={isi.jumlah}
-              onChange={ubah('jumlah')} className={`input ${galat.jumlah ? 'input-error' : ''}`} />
+              onChange={ubah('jumlah')} className={`input [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${galat.jumlah ? 'input-error' : ''}`} />
             {galat.jumlah && <p className="teks-error">{galat.jumlah}</p>}
           </div>
           {baru && (

@@ -112,7 +112,7 @@ export default function UsulanPengadaan() {
     <>
       <PageHeader
         judul="Usulan Pengadaan"
-        keterangan="Barang yang stoknya habis atau belum ada di katalog, diusulkan pegawai untuk dibeli lewat PBJ. Klik usulan untuk memprosesnya."
+        keterangan="Tambahan stok barang katalog dan barang yang belum ada di katalog, diusulkan pegawai untuk dibeli lewat PBJ. Klik usulan untuk memprosesnya."
       />
 
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filter status">
@@ -136,7 +136,7 @@ export default function UsulanPengadaan() {
         <div className="kartu">
           <EmptyState ikon={ShoppingCart}
             judul={status === 'diajukan' ? 'Tidak ada usulan baru' : 'Tidak ada usulan'}
-            pesan="Usulan dari pegawai untuk barang yang stoknya habis atau belum ada akan muncul di sini." />
+            pesan="Usulan tambah stok atau barang baru dari pegawai akan muncul di sini." />
         </div>
       ) : (
         <>

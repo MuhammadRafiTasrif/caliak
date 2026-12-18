@@ -27,7 +27,8 @@ export default function Katalog() {
   const [memuat, setMemuat] = useState(true)
   const [error, setError] = useState('')
   const [detail, setDetail] = useState(null)
-  // { barang } saat form usulan terbuka; barang null untuk barang yang belum ada di katalog.
+  // { barang, jenis } saat form usulan terbuka. barang diisi dari kartu yang stoknya habis;
+  // tanpa barang, pengguna memilih sendiri dengan jenis sebagai pilihan awal ('katalog' | 'baru').
   const [usulan, setUsulan] = useState(null)
 
   const [cari, setCari] = useState('')
@@ -68,11 +69,11 @@ export default function Katalog() {
       <Sapaan />
       <PageHeader
         judul="Katalog Barang"
-        keterangan="Pilih barang dan jumlahnya, lalu ajukan permintaan. Barang yang stoknya habis atau belum ada di katalog bisa diusulkan untuk dibeli."
+        keterangan="Pilih barang dan jumlahnya, lalu ajukan permintaan. Barang yang perlu ditambah stoknya atau belum ada di katalog bisa diusulkan untuk dibeli."
         aksi={
-          <button type="button" className="btn-sekunder" onClick={() => setUsulan({ barang: null })}>
+          <button type="button" className="btn-sekunder" onClick={() => setUsulan({ barang: null, jenis: 'katalog' })}>
             <PackagePlus className="h-4 w-4" aria-hidden="true" />
-            Usulkan barang baru
+            Usulkan pengadaan
           </button>
         }
       />
@@ -113,7 +114,7 @@ export default function Katalog() {
                 ? 'Coba kata lain, atau pilih "Semua barang" untuk ikut mencari barang yang stoknya habis. Bila barangnya memang belum ada, usulkan untuk dibeli.'
                 : 'Coba kata pencarian lain. Bila barangnya memang belum ada, usulkan untuk dibeli.'}
               aksi={
-                <button type="button" className="btn-sekunder" onClick={() => setUsulan({ barang: null })}>
+                <button type="button" className="btn-sekunder" onClick={() => setUsulan({ barang: null, jenis: 'baru' })}>
                   <PackagePlus className="h-4 w-4" aria-hidden="true" />
                   Usulkan barang baru
                 </button>
@@ -149,7 +150,7 @@ export default function Katalog() {
         )}
       </DetailBarang>
 
-      {usulan && <FormUsulan barang={usulan.barang} onTutup={() => setUsulan(null)} />}
+      {usulan && <FormUsulan barang={usulan.barang} jenisAwal={usulan.jenis} onTutup={() => setUsulan(null)} />}
 
       {jumlahDipilih > 0 && (
         // Admin: geser ke kanan selebar sidebar (w-72). Pemohon di HP: di atas menu bawah.

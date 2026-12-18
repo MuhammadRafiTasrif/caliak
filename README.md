@@ -40,6 +40,7 @@ Di **SQL Editor**, buka **New query** untuk setiap file, tempel seluruh isinya, 
 - `supabase/migrasi_008_usulan_pengadaan.sql` (Usulan Pengadaan). Menambah tabel dan fungsi baru, isi tabel yang sudah ada tidak diubah
 - `supabase/migrasi_009_tolak_pendaftaran.sql` (tolak pendaftaran di Kelola Pengguna). Menambah dua kolom kosong di `profiles` dan dua fungsi, tidak ada akun yang diubah atau dihapus
 - `supabase/migrasi_010_foto_usulan.sql` (foto pada usulan pengadaan, butuh migrasi_008). Menambah satu kolom kosong, memperbarui `buat_usulan`, dan izin unggah foto ke folder `usulan/<id pengguna>/`. Isi tabel tidak diubah
+- `supabase/migrasi_011_usulan_tambah_stok.sql` (usulan tambah stok untuk barang katalog yang stoknya masih ada, butuh migrasi_010). Hanya memperbarui `buat_usulan`, isi tabel tidak diubah
 
 ### 3. Atur login di Supabase
 
