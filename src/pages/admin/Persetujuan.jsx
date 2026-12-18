@@ -15,7 +15,7 @@ import CariBarang from '../../components/barang/CariBarang'
 import { DeretFoto, FotoBisaDiperbesar, KodeBarang } from '../../components/barang/TampilanBarang'
 import { usePermintaan } from '../../context/PermintaanContext'
 import { pesanError } from '../../lib/supabaseClient'
-import { ambilDaftarPermintaan, ambilPermintaan, setujuiPermintaan, tandaiDiterima, tolakPermintaan } from '../../services/requestService'
+import { ambilDaftarPermintaan, ambilPermintaan, hitungPerStatus, setujuiPermintaan, tandaiDiterima, tolakPermintaan } from '../../services/requestService'
 import { formatAngka, formatTanggal } from '../../utils/format'
 import useHalaman from '../../utils/useHalaman'
 
@@ -24,7 +24,7 @@ const UKURAN = 20
 const FILTER_STATUS = ['menunggu', 'disetujui', 'diterima', 'ditolak', 'dibatalkan', '']
 
 export default function Persetujuan() {
-  const { menunggu, muatUlangBadge } = usePermintaan()
+  const { muatUlangBadge } = usePermintaan()
   // Status awal bisa dikirim lewat alamat, misalnya dari Dashboard: ?status=disetujui
   const [params] = useSearchParams()
   const [status, setStatus] = useState(() =>
@@ -39,28 +39,52 @@ export default function Persetujuan() {
   const [memuat, setMemuat] = useState(true)
   const [error, setError] = useState('')
   const [dibukaId, setDibukaId] = useState(null)
+  const [jumlahStatus, setJumlahStatus] = useState({})
 
   const muat = useCallback(async () => {
     setMemuat(true)
     setError('')
     try {
       const hasil = await ambilDaftarPermintaan({ status, tanggalDari, tanggalSampai, halaman, ukuran: UKURAN })
+      // Halaman ini kosong karena isinya sudah pindah status, misalnya semua
+      // ditandai diterima. Pindah ke halaman terakhir yang masih berisi.
+      if (hasil.data.length === 0 && halaman > 1) {
+        keHalaman(Math.max(1, Math.ceil(hasil.total / UKURAN)))
+        return
+      }
       setDaftar(hasil.data)
       setTotal(hasil.total)
     } catch (err) {
+      // Supabase menolak halaman di luar jumlah data (PGRST103). Mundur satu halaman.
+      if (err?.code === 'PGRST103' && halaman > 1) {
+        keHalaman(halaman - 1)
+        return
+      }
       setError(pesanError(err))
     } finally {
       setMemuat(false)
     }
-  }, [status, tanggalDari, tanggalSampai, halaman])
+  }, [status, tanggalDari, tanggalSampai, halaman, keHalaman])
+
+  // Angka di tab. Bila gagal, tab tetap tampil tanpa angka.
+  const muatJumlah = useCallback(() => {
+    hitungPerStatus(FILTER_STATUS, { tanggalDari, tanggalSampai })
+      .then(setJumlahStatus)
+      .catch(() => setJumlahStatus({}))
+  }, [tanggalDari, tanggalSampai])
 
   useEffect(() => {
     muat()
   }, [muat])
 
+  useEffect(() => {
+    muatJumlah()
+  }, [muatJumlah])
+
   function setelahAksi() {
     setDibukaId(null)
     muat()
+    muatJumlah()
     muatUlangBadge()
   }
 
@@ -80,7 +104,7 @@ export default function Persetujuan() {
               status === s ? 'pilihan-aktif' : 'pilihan-pasif'
             }`}>
             {s ? LABEL_STATUS[s] : 'Semua'}
-            {s === 'menunggu' && menunggu > 0 && ` (${formatAngka(menunggu)})`}
+            {jumlahStatus[s] !== undefined && ` (${formatAngka(jumlahStatus[s])})`}
           </button>
         ))}
       </div>

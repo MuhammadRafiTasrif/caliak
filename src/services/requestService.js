@@ -93,6 +93,23 @@ export async function ambilDaftarPermintaan({ status, tanggalDari, tanggalSampai
   return { data, total: count ?? 0 }
 }
 
+// Jumlah permintaan per status untuk angka di tab Persetujuan, dengan filter
+// tanggal yang sama dengan daftarnya. Kunci '' berarti semua status.
+export async function hitungPerStatus(statusDaftar, { tanggalDari, tanggalSampai } = {}) {
+  const hasil = await Promise.all(
+    statusDaftar.map(async (status) => {
+      let query = supabase.from('requests').select('id', { count: 'exact', head: true })
+      if (status) query = query.eq('status', status)
+      if (tanggalDari) query = query.gte('created_at', `${tanggalDari}T00:00:00+07:00`)
+      if (tanggalSampai) query = query.lte('created_at', `${tanggalSampai}T23:59:59.999+07:00`)
+      const { count, error } = await query
+      if (error) throw error
+      return [status, count ?? 0]
+    }),
+  )
+  return Object.fromEntries(hasil)
+}
+
 export async function ambilPermintaan(id) {
   const { data, error } = await supabase.from('requests').select(KOLOM_PERMINTAAN).eq('id', id).single()
   if (error) throw error
