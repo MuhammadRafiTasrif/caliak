@@ -97,6 +97,9 @@ export function AuthProvider({ children }) {
     register,
     logout,
     muatUlangProfil: () => userId && muatProfil(userId),
+    // Tanpa layar memuat, supaya halaman yang sedang dibuka tidak dipasang
+    // ulang. Dipakai setelah pengguna menyimpan profilnya sendiri.
+    segarkanProfil: async () => userId && setProfile(await ambilProfil(userId)),
   }
 
   return <AuthContext.Provider value={nilai}>{children}</AuthContext.Provider>

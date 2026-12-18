@@ -12,6 +12,23 @@ export async function ambilProfil(userId) {
   return data
 }
 
+// Pengguna mengubah profilnya sendiri. NIP tidak ikut: hanya admin yang mengubahnya.
+export async function ubahProfilSaya({ nama, unitKerja }) {
+  const { error } = await supabase.rpc('ubah_profil_saya', { p_nama: nama, p_unit_kerja: unitKerja })
+  if (error) throw error
+}
+
+// Kata sandi lama dicek dengan masuk ulang, supaya orang lain yang memakai
+// perangkat yang masih login tidak bisa menggantinya.
+export async function gantiKataSandi({ email, sandiLama, sandiBaru }) {
+  const cek = await supabase.auth.signInWithPassword({ email, password: sandiLama })
+  if (cek.error) {
+    throw new Error(cek.error.message.includes('Invalid login credentials') ? 'Kata sandi lama salah.' : cek.error.message)
+  }
+  const { error } = await supabase.auth.updateUser({ password: sandiBaru })
+  if (error) throw error
+}
+
 // Untuk admin. status: 'menunggu' | 'terverifikasi' | 'admin' | ''
 export async function ambilDaftarPengguna({ status = '', cari = '', halaman = 1, ukuran = 30 } = {}) {
   const dari = (halaman - 1) * ukuran

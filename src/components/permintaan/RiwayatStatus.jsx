@@ -8,19 +8,20 @@ import { formatWaktu } from '../../utils/format'
 // Timeline perubahan status satu permintaan: siapa, kapan, catatan.
 // Pemohon tidak bisa membaca profil admin (RLS), jadi nama admin tampil
 // sebagai "Admin" di sisi pemohon.
-export default function RiwayatStatus({ requestId, pemohonId }) {
+// Untuk usulan pengadaan: `muat` = ambilRiwayatUsulan, `label` = LABEL_USULAN.
+export default function RiwayatStatus({ requestId, pemohonId, muat = ambilRiwayatStatus, label }) {
   const [log, setLog] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let batal = false
-    ambilRiwayatStatus(requestId)
+    muat(requestId)
       .then((data) => !batal && setLog(data))
       .catch((err) => !batal && setError(pesanError(err)))
     return () => {
       batal = true
     }
-  }, [requestId])
+  }, [requestId, muat])
 
   if (error) return <p className="text-sm text-red-700 dark:text-red-400">Riwayat status gagal dimuat: {error}</p>
   if (!log) {
@@ -37,7 +38,7 @@ export default function RiwayatStatus({ requestId, pemohonId }) {
         <li key={l.id} className="relative">
           <span className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-white bg-primer-600" aria-hidden="true" />
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={l.status} />
+            <StatusBadge status={l.status} label={label} />
             <span className="text-xs text-slate-600">{formatWaktu(l.created_at)}</span>
           </div>
           <p className="mt-1 text-sm text-slate-700">

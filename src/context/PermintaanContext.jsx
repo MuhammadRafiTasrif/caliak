@@ -2,11 +2,12 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import { hitungMenunggu, hitungPembaruanSaya } from '../services/requestService'
+import { hitungUsulanBaru } from '../services/usulanService'
 import { hitungBelumVerifikasi } from '../services/userService'
 
 // Dua hal yang dipakai lintas halaman:
 //   1. keranjang permintaan (barang yang dipilih dari Katalog),
-//   2. angka badge di menu (status yang berubah, dan antrean persetujuan).
+//   2. angka badge di menu (status yang berubah, antrean persetujuan, dan usulan baru).
 const PermintaanContext = createContext(null)
 
 // Keranjang disimpan di browser per pengguna, supaya tidak hilang saat
@@ -42,6 +43,7 @@ function PenyediaPermintaan({ kunci, children }) {
   const [pembaruan, setPembaruan] = useState(0)
   const [menunggu, setMenunggu] = useState(0)
   const [belumVerifikasi, setBelumVerifikasi] = useState(0)
+  const [usulanBaru, setUsulanBaru] = useState(0)
 
   useEffect(() => {
     try {
@@ -58,6 +60,8 @@ function PenyediaPermintaan({ kunci, children }) {
       if (isAdmin) {
         setMenunggu(await hitungMenunggu())
         setBelumVerifikasi(await hitungBelumVerifikasi())
+        // 0 bila tabel usulan belum ada (migrasi_008 belum dijalankan).
+        setUsulanBaru(await hitungUsulanBaru().catch(() => 0))
       }
     } catch {
       // Badge hanya penanda. Bila gagal dimuat, menu tetap bisa dipakai.
@@ -96,6 +100,7 @@ function PenyediaPermintaan({ kunci, children }) {
     pembaruan,
     menunggu,
     belumVerifikasi,
+    usulanBaru,
     muatUlangBadge,
   }
 

@@ -199,3 +199,49 @@ $$;
 CREATE TRIGGER profiles_cegah_ubah_sendiri
     BEFORE UPDATE ON profiles
     FOR EACH ROW EXECUTE FUNCTION cegah_ubah_akun_sendiri();
+
+-- Usulan barang yang stoknya habis (item_id terisi) atau belum ada di
+-- katalog (item_id kosong). Diproses admin lewat Pengadaan Barang/Jasa (PBJ),
+-- stok tidak berubah di sini: barang yang sudah dibeli dicatat lewat Barang Masuk.
+CREATE TABLE usulan_pengadaan (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    nomor         TEXT NOT NULL UNIQUE,
+    requester_id  UUID NOT NULL REFERENCES profiles(id) ON DELETE RESTRICT,
+    item_id       UUID REFERENCES items(id) ON DELETE RESTRICT,
+    nama_barang   TEXT NOT NULL CHECK (length(trim(nama_barang)) > 0),
+    spesifikasi   TEXT,
+    jumlah        INTEGER NOT NULL CHECK (jumlah > 0),
+    satuan        TEXT NOT NULL CHECK (length(trim(satuan)) > 0),
+    keperluan     TEXT NOT NULL CHECK (length(trim(keperluan)) > 0),
+    status        TEXT NOT NULL DEFAULT 'diajukan'
+                  CHECK (status IN ('diajukan', 'akan_dibeli', 'sudah_dibeli', 'ditolak', 'dibatalkan')),
+    catatan_admin TEXT,
+    handled_by    UUID REFERENCES profiles(id) ON DELETE SET NULL,
+    ada_pembaruan BOOLEAN NOT NULL DEFAULT false,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Riwayat status usulan (append-only).
+CREATE TABLE usulan_status_logs (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    usulan_id  UUID NOT NULL REFERENCES usulan_pengadaan(id) ON DELETE RESTRICT,
+    status     TEXT NOT NULL,
+    catatan    TEXT,
+    changed_by UUID REFERENCES profiles(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Nomor urut usulan per tahun (USL-2026-0001).
+CREATE TABLE usulan_counters (
+    tahun    INTEGER PRIMARY KEY,
+    terakhir INTEGER NOT NULL
+);
+
+CREATE INDEX usulan_requester_idx  ON usulan_pengadaan (requester_id, created_at DESC);
+CREATE INDEX usulan_status_idx     ON usulan_pengadaan (status, created_at DESC);
+CREATE INDEX usulan_pembaruan_idx  ON usulan_pengadaan (requester_id) WHERE ada_pembaruan;
+CREATE INDEX usulan_logs_usulan_idx ON usulan_status_logs (usulan_id, created_at);
+
+CREATE TRIGGER usulan_updated_at BEFORE UPDATE ON usulan_pengadaan
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();

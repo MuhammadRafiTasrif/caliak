@@ -462,7 +462,188 @@ BEGIN
 END;
 $$;
 
--- Hilangkan badge notifikasi setelah pemohon membuka "Permintaan Saya".
+-- Pengguna mengubah nama dan unit kerjanya sendiri dari halaman Profil Saya.
+-- NIP, role, dan verifikasi tetap hanya bisa diubah admin.
+-- Database lama: jalankan migrasi_007 (atau file ini) dulu.
+CREATE OR REPLACE FUNCTION ubah_profil_saya(p_nama TEXT, p_unit_kerja TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF auth.uid() IS NULL THEN
+        RAISE EXCEPTION 'Silakan masuk dulu.';
+    END IF;
+    IF length(trim(COALESCE(p_nama, ''))) < 3 THEN
+        RAISE EXCEPTION 'Nama lengkap minimal 3 huruf.';
+    END IF;
+    IF length(trim(COALESCE(p_unit_kerja, ''))) = 0 THEN
+        RAISE EXCEPTION 'Unit kerja wajib diisi.';
+    END IF;
+    IF length(trim(p_nama)) > 120 OR length(trim(p_unit_kerja)) > 120 THEN
+        RAISE EXCEPTION 'Nama dan unit kerja paling panjang 120 huruf.';
+    END IF;
+
+    UPDATE profiles
+    SET nama = trim(p_nama), unit_kerja = trim(p_unit_kerja)
+    WHERE id = auth.uid();
+END;
+$$;
+
+-- Usulan pengadaan. Database lama: jalankan migrasi_008 dulu (tabel usulan).
+-- Pengguna mengusulkan pengadaan barang.
+--   Barang katalog yang stoknya habis: isi p_item_id. Nama dan satuan diambil
+--   dari katalog, p_nama_barang dan p_satuan diabaikan.
+--   Barang yang belum ada di katalog: p_item_id NULL, nama dan satuan wajib.
+-- Mengembalikan nomor usulan.
+CREATE OR REPLACE FUNCTION buat_usulan(
+    p_item_id     UUID,
+    p_nama_barang TEXT,
+    p_spesifikasi TEXT,
+    p_jumlah      INTEGER,
+    p_satuan      TEXT,
+    p_keperluan   TEXT
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_tahun  INTEGER := extract(year FROM hari_ini())::INTEGER;
+    v_urut   INTEGER;
+    v_nomor  TEXT;
+    v_nama   TEXT := trim(COALESCE(p_nama_barang, ''));
+    v_satuan TEXT := trim(COALESCE(p_satuan, ''));
+    v_barang RECORD;
+BEGIN
+    IF NOT is_verified_user() THEN
+        RAISE EXCEPTION 'Akun Anda belum diverifikasi Admin, sehingga belum bisa mengajukan usulan.';
+    END IF;
+    IF p_jumlah IS NULL OR p_jumlah <= 0 THEN
+        RAISE EXCEPTION 'Jumlah harus lebih dari 0.';
+    END IF;
+    IF p_keperluan IS NULL OR length(trim(p_keperluan)) = 0 THEN
+        RAISE EXCEPTION 'Keperluan wajib diisi.';
+    END IF;
+
+    IF p_item_id IS NOT NULL THEN
+        SELECT nama, satuan, stok INTO v_barang FROM items WHERE id = p_item_id AND is_active;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Barang tidak ditemukan di katalog.';
+        END IF;
+        IF v_barang.stok > 0 THEN
+            RAISE EXCEPTION 'Stok "%" masih ada. Ajukan lewat permintaan biasa.', v_barang.nama;
+        END IF;
+        v_nama := v_barang.nama;
+        v_satuan := v_barang.satuan;
+    ELSE
+        IF length(v_nama) < 3 THEN
+            RAISE EXCEPTION 'Nama barang minimal 3 huruf.';
+        END IF;
+        IF v_satuan = '' THEN
+            RAISE EXCEPTION 'Satuan wajib diisi.';
+        END IF;
+    END IF;
+
+    IF length(v_nama) > 200 OR length(v_satuan) > 30
+       OR length(COALESCE(p_spesifikasi, '')) > 1000 OR length(p_keperluan) > 1000 THEN
+        RAISE EXCEPTION 'Isian terlalu panjang.';
+    END IF;
+
+    INSERT INTO usulan_counters (tahun, terakhir) VALUES (v_tahun, 1)
+    ON CONFLICT (tahun) DO UPDATE SET terakhir = usulan_counters.terakhir + 1
+    RETURNING terakhir INTO v_urut;
+    v_nomor := 'USL-' || v_tahun || '-' || lpad(v_urut::TEXT, 4, '0');
+
+    INSERT INTO usulan_pengadaan
+        (nomor, requester_id, item_id, nama_barang, spesifikasi, jumlah, satuan, keperluan)
+    VALUES
+        (v_nomor, auth.uid(), p_item_id, v_nama, NULLIF(trim(p_spesifikasi), ''), p_jumlah, v_satuan, trim(p_keperluan));
+
+    INSERT INTO usulan_status_logs (usulan_id, status, catatan, changed_by)
+    SELECT id, 'diajukan', 'Usulan diajukan', auth.uid() FROM usulan_pengadaan WHERE nomor = v_nomor;
+
+    RETURN v_nomor;
+END;
+$$;
+
+-- Pemohon membatalkan usulannya sendiri, hanya saat masih diajukan.
+CREATE OR REPLACE FUNCTION batalkan_usulan(p_usulan_id UUID, p_catatan TEXT DEFAULT NULL)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_status  TEXT;
+    v_pemohon UUID;
+BEGIN
+    SELECT status, requester_id INTO v_status, v_pemohon
+    FROM usulan_pengadaan WHERE id = p_usulan_id
+    FOR UPDATE;
+
+    IF NOT FOUND OR v_pemohon IS DISTINCT FROM auth.uid() THEN
+        RAISE EXCEPTION 'Usulan tidak ditemukan.';
+    END IF;
+    IF v_status <> 'diajukan' THEN
+        RAISE EXCEPTION 'Usulan hanya bisa dibatalkan selama belum diproses admin.';
+    END IF;
+
+    UPDATE usulan_pengadaan SET status = 'dibatalkan' WHERE id = p_usulan_id;
+
+    INSERT INTO usulan_status_logs (usulan_id, status, catatan, changed_by)
+    VALUES (p_usulan_id, 'dibatalkan',
+            COALESCE(NULLIF(trim(p_catatan), ''), 'Dibatalkan oleh pemohon'), auth.uid());
+END;
+$$;
+
+-- Admin memproses usulan.
+--   diajukan    -> akan_dibeli, sudah_dibeli, atau ditolak
+--   akan_dibeli -> sudah_dibeli atau ditolak
+-- Ditolak wajib dengan alasan. Stok tidak berubah: barang yang sudah dibeli
+-- dicatat lewat Barang Masuk.
+CREATE OR REPLACE FUNCTION ubah_status_usulan(p_usulan_id UUID, p_status_baru TEXT, p_catatan TEXT DEFAULT NULL)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_status TEXT;
+BEGIN
+    PERFORM wajib_admin();
+
+    SELECT status INTO v_status FROM usulan_pengadaan WHERE id = p_usulan_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Usulan tidak ditemukan.';
+    END IF;
+
+    IF NOT (
+        (v_status = 'diajukan' AND p_status_baru IN ('akan_dibeli', 'sudah_dibeli', 'ditolak'))
+        OR (v_status = 'akan_dibeli' AND p_status_baru IN ('sudah_dibeli', 'ditolak'))
+    ) THEN
+        RAISE EXCEPTION 'Status usulan ini tidak bisa diubah ke %.', p_status_baru;
+    END IF;
+    IF p_status_baru = 'ditolak' AND length(trim(COALESCE(p_catatan, ''))) = 0 THEN
+        RAISE EXCEPTION 'Alasan penolakan wajib diisi.';
+    END IF;
+
+    UPDATE usulan_pengadaan
+    SET status = p_status_baru,
+        catatan_admin = COALESCE(NULLIF(trim(p_catatan), ''), catatan_admin),
+        handled_by = auth.uid(),
+        ada_pembaruan = true
+    WHERE id = p_usulan_id;
+
+    INSERT INTO usulan_status_logs (usulan_id, status, catatan, changed_by)
+    VALUES (p_usulan_id, p_status_baru, NULLIF(trim(p_catatan), ''), auth.uid());
+END;
+$$;
+
+-- Hilangkan badge notifikasi setelah pemohon membuka "Permintaan Saya",
+-- untuk permintaan dan usulan.
 CREATE OR REPLACE FUNCTION tandai_permintaan_dilihat()
 RETURNS VOID
 LANGUAGE sql
@@ -470,6 +651,8 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
     UPDATE requests SET ada_pembaruan = false
+    WHERE requester_id = auth.uid() AND ada_pembaruan;
+    UPDATE usulan_pengadaan SET ada_pembaruan = false
     WHERE requester_id = auth.uid() AND ada_pembaruan;
 $$;
 
@@ -693,6 +876,10 @@ REVOKE EXECUTE ON FUNCTION
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
     tandai_diterima(UUID, TEXT),
+    ubah_profil_saya(TEXT, TEXT),
+    buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT),
+    batalkan_usulan(UUID, TEXT),
+    ubah_status_usulan(UUID, TEXT, TEXT),
     ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
     tandai_permintaan_dilihat()
 FROM PUBLIC, anon;
@@ -707,6 +894,10 @@ GRANT EXECUTE ON FUNCTION
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
     tandai_diterima(UUID, TEXT),
+    ubah_profil_saya(TEXT, TEXT),
+    buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT),
+    batalkan_usulan(UUID, TEXT),
+    ubah_status_usulan(UUID, TEXT, TEXT),
     ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
     tandai_permintaan_dilihat()
 TO authenticated;

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Minus, PackageX, Plus, Search, SearchX } from 'lucide-react'
+import { AlertTriangle, Minus, PackagePlus, PackageX, Plus, Search, SearchX } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
+import Sapaan from '../components/Sapaan'
 import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
 import ItemCard from '../components/ItemCard'
 import DetailBarang from '../components/barang/DetailBarang'
+import FormUsulan from '../components/usulan/FormUsulan'
 import Penomoran from '../components/Penomoran'
 import { useAuth } from '../context/AuthContext'
 import { usePermintaan } from '../context/PermintaanContext'
@@ -26,6 +28,8 @@ export default function Katalog() {
   const [memuat, setMemuat] = useState(true)
   const [error, setError] = useState('')
   const [detail, setDetail] = useState(null)
+  // { barang } saat form usulan terbuka; barang null untuk barang yang belum ada di katalog.
+  const [usulan, setUsulan] = useState(null)
 
   const [cari, setCari] = useState('')
   const [kategoriId, setKategoriId] = useState('')
@@ -68,9 +72,16 @@ export default function Katalog() {
 
   return (
     <div className={jumlahDipilih > 0 ? 'pb-24' : ''}>
+      <Sapaan />
       <PageHeader
         judul="Katalog Barang"
-        keterangan="Pilih barang dan jumlahnya, lalu ajukan permintaan. Klik kartu untuk melihat foto dan detailnya."
+        keterangan="Pilih barang dan jumlahnya, lalu ajukan permintaan. Barang yang stoknya habis atau belum ada di katalog bisa diusulkan untuk dibeli."
+        aksi={
+          <button type="button" className="btn-sekunder" onClick={() => setUsulan({ barang: null })}>
+            <PackagePlus className="h-4 w-4" aria-hidden="true" />
+            Usulkan barang baru
+          </button>
+        }
       />
 
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
@@ -93,6 +104,9 @@ export default function Katalog() {
           className="h-5 w-5 accent-primer-700" />
         Hanya tampilkan barang yang tersedia
       </label>
+      {hanyaTersedia && (
+        <p className="-mt-3 mb-4 text-sm text-slate-600">Hilangkan centang untuk melihat barang yang stoknya habis dan mengusulkannya.</p>
+      )}
 
       {memuat && daftar.length === 0 ? (
         <div className="kartu"><Loading teks="Memuat katalog barang..." /></div>
@@ -105,7 +119,15 @@ export default function Katalog() {
         <div className="kartu">
           {cariTertunda || kategoriId ? (
             <EmptyState ikon={SearchX} judul="Tidak ada barang yang cocok"
-              pesan={hanyaTersedia ? 'Coba kata lain, atau hilangkan centang "Hanya tampilkan barang yang tersedia".' : 'Coba kata pencarian atau kategori lain.'} />
+              pesan={hanyaTersedia
+                ? 'Coba kata lain, atau hilangkan centang "Hanya tampilkan barang yang tersedia". Bila barangnya memang belum ada, usulkan untuk dibeli.'
+                : 'Coba kata pencarian atau kategori lain. Bila barangnya memang belum ada, usulkan untuk dibeli.'}
+              aksi={
+                <button type="button" className="btn-sekunder" onClick={() => setUsulan({ barang: null })}>
+                  <PackagePlus className="h-4 w-4" aria-hidden="true" />
+                  Usulkan barang baru
+                </button>
+              } />
           ) : (
             <EmptyState ikon={PackageX} judul={hanyaTersedia ? 'Belum ada barang yang tersedia' : 'Katalog masih kosong'}
               pesan={isAdmin ? 'Tambah stok lewat menu Barang Masuk.' : 'Admin belum mencatat stok barang. Hubungi pengelola barang.'} />
@@ -119,7 +141,7 @@ export default function Katalog() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {daftar.map((b) => (
               <ItemCard key={b.id} barang={b} horizontal onBuka={() => setDetail(b)}>
-                <PilihBarang barang={b} />
+                <PilihBarang barang={b} onUsulkan={() => setUsulan({ barang: b })} />
               </ItemCard>
             ))}
           </div>
@@ -129,8 +151,15 @@ export default function Katalog() {
       )}
 
       <DetailBarang barang={detail} onTutup={() => setDetail(null)}>
-        {detail && <PilihBarang barang={detail} />}
+        {detail && (
+          <PilihBarang barang={detail} onUsulkan={() => {
+            setUsulan({ barang: detail })
+            setDetail(null)
+          }} />
+        )}
       </DetailBarang>
+
+      {usulan && <FormUsulan barang={usulan.barang} onTutup={() => setUsulan(null)} />}
 
       {jumlahDipilih > 0 && (
         // Admin: geser ke kanan selebar sidebar (w-72). Pemohon di HP: di atas menu bawah.
@@ -152,12 +181,18 @@ export default function Katalog() {
 }
 
 // Tombol pilih, atau pengatur jumlah bila barang sudah ada di keranjang.
-function PilihBarang({ barang }) {
+// Barang yang stoknya habis tidak bisa diminta, tetapi bisa diusulkan untuk dibeli.
+function PilihBarang({ barang, onUsulkan }) {
   const { keranjang, tambahKeKeranjang, ubahJumlah, hapusDariKeranjang } = usePermintaan()
   const dipilih = keranjang.find((k) => k.id === barang.id)
 
   if (barang.stok === 0) {
-    return <p className="text-center text-sm font-medium text-slate-600">Stok habis, belum bisa diminta</p>
+    return (
+      <button type="button" className="btn-sekunder w-full" onClick={onUsulkan}>
+        <PackagePlus className="h-4 w-4" aria-hidden="true" />
+        Usulkan pengadaan
+      </button>
+    )
   }
 
   if (!dipilih) {

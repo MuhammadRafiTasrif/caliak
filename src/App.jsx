@@ -15,6 +15,7 @@ import BelumDikonfigurasi from './pages/BelumDikonfigurasi'
 import Katalog from './pages/Katalog'
 import BuatPermintaan from './pages/pemohon/BuatPermintaan'
 import PermintaanSaya from './pages/pemohon/PermintaanSaya'
+import ProfilSaya from './pages/ProfilSaya'
 import Dashboard from './pages/admin/Dashboard'
 import KelolaBarang from './pages/admin/KelolaBarang'
 import ImporBarang from './pages/admin/ImporBarang'
@@ -22,6 +23,7 @@ import BarangMasuk from './pages/admin/BarangMasuk'
 import Persetujuan from './pages/admin/Persetujuan'
 import Riwayat from './pages/admin/Riwayat'
 import KelolaPengguna from './pages/admin/KelolaPengguna'
+import UsulanPengadaan from './pages/admin/UsulanPengadaan'
 
 export default function App() {
   if (!supabaseSiap) return <BelumDikonfigurasi />
@@ -42,6 +44,7 @@ export default function App() {
                   <Route path="/katalog" element={<Katalog />} />
                   <Route path="/permintaan/baru" element={<BuatPermintaan />} />
                   <Route path="/permintaan-saya" element={<PermintaanSaya />} />
+                  <Route path="/profil" element={<ProfilSaya />} />
                 </Route>
               </Route>
 
@@ -53,6 +56,7 @@ export default function App() {
                   <Route path="/admin/barang/impor" element={<ImporBarang />} />
                   <Route path="/admin/barang-masuk" element={<BarangMasuk />} />
                   <Route path="/admin/persetujuan" element={<Persetujuan />} />
+                  <Route path="/admin/usulan" element={<UsulanPengadaan />} />
                   <Route path="/admin/riwayat" element={<Riwayat />} />
                   <Route path="/admin/pengguna" element={<KelolaPengguna />} />
                 </Route>

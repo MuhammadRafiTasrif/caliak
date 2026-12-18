@@ -36,6 +36,8 @@ Di **SQL Editor**, buka **New query** untuk setiap file, tempel seluruh isinya, 
 - `supabase/migrasi_004_mode_perbaikan.sql` (Mode perbaikan). File ini hanya menambah tabel dan fungsi baru, data yang sudah ada tidak diubah
 - `supabase/migrasi_005_ubah_barang_permintaan.sql` (admin mengubah barang permintaan). Isi tabel yang sudah ada tidak diubah
 - `supabase/migrasi_006_barang_diterima.sql` (status Diterima). Isi tabel yang sudah ada tidak diubah; permintaan yang sudah disetujui tetap Disetujui sampai ditandai diterima
+- `supabase/migrasi_007_ubah_profil_saya.sql` (halaman Profil Saya). Hanya menambah satu fungsi, isi tabel tidak diubah
+- `supabase/migrasi_008_usulan_pengadaan.sql` (Usulan Pengadaan). Menambah tabel dan fungsi baru, isi tabel yang sudah ada tidak diubah
 
 ### 3. Atur login di Supabase
 
@@ -100,7 +102,8 @@ Akun berikutnya diverifikasi admin lewat menu **Kelola Pengguna**.
 3. Admin membuka **Persetujuan**: menyetujui atau menolak dengan alasan. Sebelum menyetujui, admin bisa mengubah jumlah (sampai batas stok) dan mengganti barang yang tidak sesuai. Permintaan awal tetap tercatat, dan pemohon melihat barang penggantinya.
 4. Permintaan yang disetujui dianggap langsung diserahkan: stok berkurang saat itu juga dan tercatat sebagai mutasi keluar. Permintaan yang sudah disetujui tidak bisa ditolak lagi.
 5. Setelah barangnya diambil, pegawai menekan **Barang sudah saya terima** di **Permintaan Saya**, dan statusnya menjadi **Diterima**. Bila pegawai lupa, admin bisa menandainya dari Persetujuan. Stok tidak berubah di langkah ini.
-6. Pegawai melihat perubahan status di **Permintaan Saya** (ada angka penanda di menu).
+6. Barang yang stoknya habis bisa diusulkan lewat tombol **Usulkan pengadaan** di Katalog, dan barang yang belum ada di katalog lewat **Usulkan barang baru**. Admin memprosesnya di **Usulan Pengadaan**: akan dibeli PBJ, sudah dibeli PBJ, atau ditolak dengan alasan. Stok tidak bertambah otomatis; barang yang sudah dibeli dicatat lewat Barang Masuk (barang baru ditambahkan dulu di Kelola Barang).
+7. Pegawai melihat perubahan status di **Permintaan Saya** (ada angka penanda di menu).
 
 ## Mode perbaikan
 
@@ -123,7 +126,7 @@ Menu **Kelola Barang > Impor Excel** menerima file ekspor laporan Referensi Bara
 - Semua tabel memakai Row Level Security. Pengguna yang belum login hanya bisa membaca status mode perbaikan.
 - Stok tidak bisa diubah langsung dari aplikasi. Semua perubahan stok lewat fungsi database (`functions.sql`) yang mengunci baris barang dan selalu mencatat mutasinya.
 - Riwayat mutasi dan riwayat status tidak punya izin ubah atau hapus.
-- Pemohon tidak bisa mengubah profilnya sendiri, termasuk role. Admin tidak bisa mencabut role atau verifikasi akunnya sendiri.
+- Pengguna hanya bisa mengubah nama dan unit kerjanya sendiri, lewat halaman Profil Saya (fungsi `ubah_profil_saya`). NIP, role, dan verifikasi tetap hanya diubah admin. Admin tidak bisa mencabut role atau verifikasi akunnya sendiri.
 
 ## Struktur folder
 

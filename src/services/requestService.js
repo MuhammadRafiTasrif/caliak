@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabaseClient'
+import { hitungPembaruanUsulanSaya } from './usulanService'
 
 // requests punya dua relasi ke profiles (pemohon dan admin yang menangani),
 // jadi nama relasinya harus disebut: requests_requester_id_fkey.
@@ -170,6 +171,8 @@ export async function ambilRingkasanDashboard() {
   return data
 }
 
+// Permintaan dan usulan yang statusnya berubah sejak terakhir dilihat.
+// Usulan dihitung 0 bila tabelnya belum ada (migrasi_008 belum dijalankan).
 export async function hitungPembaruanSaya(userId) {
   const { count, error } = await supabase
     .from('requests')
@@ -177,7 +180,8 @@ export async function hitungPembaruanSaya(userId) {
     .eq('requester_id', userId)
     .eq('ada_pembaruan', true)
   if (error) throw error
-  return count ?? 0
+  const usulan = await hitungPembaruanUsulanSaya(userId).catch(() => 0)
+  return (count ?? 0) + usulan
 }
 
 export async function hitungMenunggu() {

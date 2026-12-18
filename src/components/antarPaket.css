@@ -1,0 +1,44 @@
+/*
+  Berulang setiap 7 detik: mobil boks datang dari kiri, berhenti di depan
+  kantor, paket melompat ke samping pintu, mobil pergi ke kanan, lalu paket
+  dibawa masuk (memudar) sebelum mobil berikutnya datang.
+  Tanpa @media ini (pengguna mematikan animasi), gambar diam: mobil parkir
+  dan paket sudah di samping pintu.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  .antar-mobil {
+    animation: antar-mobil 7s infinite;
+  }
+  .antar-roda {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: antar-roda 7s infinite;
+  }
+  .antar-kardus {
+    animation: antar-kardus 7s infinite;
+  }
+}
+
+@keyframes antar-mobil {
+  0% { transform: translateX(-170px); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  24% { transform: translateX(0); }
+  46% { transform: translateX(0); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4); }
+  68%, 100% { transform: translateX(190px); }
+}
+
+@keyframes antar-roda {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  24% { transform: rotate(900deg); }
+  46% { transform: rotate(900deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.4); }
+  68%, 100% { transform: rotate(1700deg); }
+}
+
+@keyframes antar-kardus {
+  0%, 26% { opacity: 0; transform: translate(-56px, -11px); }
+  28% { opacity: 1; transform: translate(-56px, -11px); animation-timing-function: ease-out; }
+  33% { transform: translate(-28px, -32px); animation-timing-function: ease-in; }
+  38% { transform: translate(0, 0); }
+  41% { transform: translate(0, -3px); }
+  44%, 84% { opacity: 1; transform: translate(0, 0); }
+  92%, 100% { opacity: 0; transform: translate(6px, 0); }
+}

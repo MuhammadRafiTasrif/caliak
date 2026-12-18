@@ -12,6 +12,9 @@ import {
   Menu,
   Package,
   PlusCircle,
+  ShoppingCart,
+  UserRound,
+  UserRoundPen,
   Users,
   Wrench,
   X,
@@ -26,6 +29,7 @@ import TombolTema from './TombolTema'
 const MENU_ADMIN = [
   { ke: '/admin', label: 'Dashboard', ikon: LayoutDashboard, persis: true },
   { ke: '/admin/persetujuan', label: 'Persetujuan', ikon: ClipboardCheck, badge: 'menunggu' },
+  { ke: '/admin/usulan', label: 'Usulan Pengadaan', ikon: ShoppingCart, badge: 'usulanBaru' },
   { ke: '/admin/barang', label: 'Kelola Barang', ikon: Package },
   { ke: '/admin/barang-masuk', label: 'Barang Masuk', ikon: ArrowDownToLine },
   { ke: '/admin/riwayat', label: 'Riwayat', ikon: History },
@@ -38,10 +42,14 @@ const MENU_PEMOHON = [
   { ke: '/permintaan-saya', label: 'Permintaan Saya', ikon: ClipboardList, badge: 'pembaruan' },
 ]
 
+// Di HP, menu bawah pemohon memuat Profil juga karena nama di navbar disembunyikan.
+const MENU_BAWAH = [...MENU_PEMOHON, { ke: '/profil', label: 'Profil', ikon: UserRound }]
+
 const KETERANGAN_BADGE = {
   menunggu: 'permintaan menunggu persetujuan',
   pembaruan: 'permintaan dengan status baru',
   belumVerifikasi: 'akun menunggu verifikasi',
+  usulanBaru: 'usulan pengadaan baru',
 }
 
 // Angka kecil di menu. `jenis` adalah nama angka di PermintaanContext.
@@ -119,7 +127,7 @@ function LayoutAdmin() {
           laciTerbuka ? 'visible translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-white/10 px-5 py-5">
+        <div className="flex items-start justify-between gap-2 border-b border-white/10 px-5 py-4">
           <Brand terang />
           <button
             type="button"
@@ -131,7 +139,7 @@ function LayoutAdmin() {
           </button>
         </div>
 
-        <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+        <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-3">
           <GrupMenu judul="Administrasi" menu={MENU_ADMIN} />
           <GrupMenu judul="Permintaan barang" menu={MENU_PEMOHON} />
         </nav>
@@ -158,7 +166,7 @@ function GrupMenu({ judul, menu }) {
   return (
     <div>
       <p className="mb-2 px-3 text-xs font-medium text-white/90">{judul}</p>
-      <ul className="space-y-1">
+      <ul className="space-y-0.5">
         {menu.map((m) => (
           <li key={m.ke}>
             <NavLink
@@ -186,9 +194,21 @@ function KakiSidebar({ onModePerbaikan }) {
   const { aktif } = usePerbaikan()
   const keluar = useKeluar()
   return (
-    <div className="border-t border-white/10 px-5 py-4">
-      <p className="truncate text-sm font-semibold text-white">{profile?.nama}</p>
-      <p className="truncate text-xs text-white/90">Admin, {profile?.unit_kerja || 'unit kerja belum diisi'}</p>
+    <div className="border-t border-white/10 px-5 py-3">
+      <NavLink
+        to="/profil"
+        title="Edit profil"
+        className={({ isActive }) =>
+          `-mx-2 flex min-h-11 items-center gap-2 rounded-lg px-2 py-1 ${isActive ? 'bg-white/15' : 'hover:bg-white/10'}`
+        }
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-white">{profile?.nama}</span>
+          <span className="block truncate text-xs text-white/90">Admin, {profile?.unit_kerja || 'unit kerja belum diisi'}</span>
+        </span>
+        <UserRoundPen className="h-4 w-4 shrink-0 text-white/90" aria-hidden="true" />
+        <span className="sr-only">Edit profil</span>
+      </NavLink>
       <div className="mt-3">
         <button
           type="button"
@@ -214,7 +234,7 @@ function KakiSidebar({ onModePerbaikan }) {
   )
 }
 
-// Pemohon: navbar di atas, ditambah menu bawah di HP karena menunya hanya tiga.
+// Pemohon: navbar di atas, ditambah menu bawah di HP karena menunya hanya empat.
 function LayoutPemohon() {
   const { profile } = useAuth()
   const keluar = useKeluar()
@@ -243,10 +263,22 @@ function LayoutPemohon() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <div className="hidden text-right lg:block">
-              <p className="max-w-[180px] truncate text-sm font-semibold text-white">{profile?.nama}</p>
-              <p className="max-w-[180px] truncate text-xs text-white/90">{profile?.unit_kerja || 'Pemohon'}</p>
-            </div>
+            <NavLink
+              to="/profil"
+              title="Edit profil"
+              className={({ isActive }) =>
+                `hidden min-h-11 items-center gap-2 rounded-lg px-2 text-white md:flex ${
+                  isActive ? 'bg-white/15' : 'hover:bg-white/10'
+                }`
+              }
+            >
+              <span className="hidden text-right lg:block">
+                <span className="block max-w-[180px] truncate text-sm font-semibold">{profile?.nama}</span>
+                <span className="block max-w-[180px] truncate text-xs text-white/90">{profile?.unit_kerja || 'Pemohon'}</span>
+              </span>
+              <UserRound className="h-5 w-5" aria-hidden="true" />
+              <span className="sr-only">Edit profil</span>
+            </NavLink>
             <TombolTema varian="ikon" />
             <button
               type="button"
@@ -265,8 +297,8 @@ function LayoutPemohon() {
         <Outlet />
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-slate-200 bg-permukaan pb-[env(safe-area-inset-bottom)] md:hidden">
-        {MENU_PEMOHON.map((m) => (
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-permukaan pb-[env(safe-area-inset-bottom)] md:hidden">
+        {MENU_BAWAH.map((m) => (
           <NavLink
             key={m.ke}
             to={m.ke}

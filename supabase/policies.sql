@@ -17,16 +17,19 @@ ALTER TABLE request_status_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE stock_movements     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE request_counters    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE mode_perbaikan      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE usulan_pengadaan   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE usulan_status_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE usulan_counters    ENABLE ROW LEVEL SECURITY;
 
 -- Hak dasar tabel. Supabase memberi semua hak ke anon dan authenticated
 -- secara bawaan, jadi dicabut dulu lalu diberikan seperlunya.
 REVOKE ALL ON profiles, categories, items, requests, request_items,
               request_status_logs, stock_movements, request_counters,
-              mode_perbaikan
+              mode_perbaikan, usulan_pengadaan, usulan_status_logs, usulan_counters
 FROM anon, authenticated;
 
 GRANT SELECT ON profiles, categories, items, requests, request_items,
-                request_status_logs, stock_movements
+                request_status_logs, stock_movements, usulan_pengadaan, usulan_status_logs
 TO authenticated;
 
 -- Admin boleh mengubah data profil (verifikasi, role), tetapi tidak id.
@@ -121,8 +124,22 @@ CREATE POLICY "mutasi: admin semua, pemohon miliknya"
         )
     );
 
--- request_counters dan mode_perbaikan tidak punya policy: hanya bisa
--- diakses lewat fungsi.
+-- usulan_pengadaan, usulan_status_logs
+-- Pembuatan dan perubahan lewat buat_usulan(), batalkan_usulan(), dan ubah_status_usulan().
+CREATE POLICY "usulan: pemohon lihat miliknya, admin lihat semua"
+    ON usulan_pengadaan FOR SELECT TO authenticated
+    USING (requester_id = auth.uid() OR is_admin());
+
+CREATE POLICY "log usulan: ikut hak baca usulannya"
+    ON usulan_status_logs FOR SELECT TO authenticated
+    USING (EXISTS (
+        SELECT 1 FROM usulan_pengadaan u
+        WHERE u.id = usulan_status_logs.usulan_id
+          AND (u.requester_id = auth.uid() OR is_admin())
+    ));
+
+-- request_counters, usulan_counters, dan mode_perbaikan tidak punya policy:
+-- hanya bisa diakses lewat fungsi.
 
 -- Storage: bucket "foto-barang"
 --   - foto barang disimpan di folder  barang/

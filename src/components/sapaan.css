@@ -1,0 +1,18 @@
+/* Kata sapaan baru masuk dari bawah. Tanpa animasi bila pengguna
+   mematikannya di perangkat; komponennya juga berhenti berganti bahasa. */
+@media (prefers-reduced-motion: no-preference) {
+  .sapaan-kata {
+    animation: sapaan-masuk 450ms ease-out;
+  }
+}
+
+@keyframes sapaan-masuk {
+  from {
+    opacity: 0;
+    transform: translateY(0.4em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

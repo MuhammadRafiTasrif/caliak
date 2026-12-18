@@ -20,10 +20,11 @@ export function pesanError(error) {
   if (pesan.includes('Email not confirmed')) return 'Email belum dikonfirmasi. Cek kotak masuk email Anda.'
   if (pesan.includes('User already registered')) return 'Email ini sudah terdaftar. Silakan masuk.'
   if (pesan.includes('Password should be at least')) return 'Kata sandi minimal 6 karakter.'
+  if (pesan.includes('should be different from the old password')) return 'Kata sandi baru harus berbeda dari yang lama.'
   if (pesan.includes('profiles_nip_key')) return 'NIP ini sudah terdaftar.'
   if (pesan.includes('items_kode_unik_key')) return 'Kode unik sudah dipakai barang lain.'
   if (pesan.includes('Failed to fetch')) return 'Tidak dapat terhubung ke server. Periksa koneksi internet.'
-  if (pesan.includes('Could not find the function')) {
+  if (pesan.includes('Could not find the function') || pesan.includes('Could not find the table') || /relation .* does not exist/.test(pesan)) {
     return 'Database belum diperbarui. Jalankan file migrasi terbaru di SQL Editor Supabase.'
   }
   if (pesan.includes('row-level security') || pesan.includes('permission denied')) {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowDownToLine, ClipboardCheck, PackageCheck } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
+import Sapaan from '../../components/Sapaan'
 import Loading from '../../components/Loading'
 import EmptyState from '../../components/EmptyState'
 import StatusBadge from '../../components/StatusBadge'
@@ -38,7 +39,12 @@ export default function Dashboard() {
     muat()
   }, [muat])
 
-  const header = <PageHeader judul="Dashboard" keterangan={`Kondisi per ${formatTanggal(hariIni())}.`} />
+  const header = (
+    <>
+      <Sapaan />
+      <PageHeader judul="Dashboard" keterangan={`Kondisi per ${formatTanggal(hariIni())}.`} />
+    </>
+  )
 
   if (error) {
     return (
