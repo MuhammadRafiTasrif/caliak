@@ -6,6 +6,12 @@
   }
 }
 
+/* Sisi kiri gambar transparan, makin ke kanan makin tampak. */
+.latar-pegawai {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 55%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 55%);
+}
+
 @keyframes sapaan-masuk {
   from {
     opacity: 0;
