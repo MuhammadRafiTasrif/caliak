@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
+import { lepasNotifikasiSaatKeluar } from '../services/notifikasiService'
 import { ambilProfil } from '../services/userService'
 
 const AuthContext = createContext(null)
@@ -74,6 +75,8 @@ export function AuthProvider({ children }) {
   // server tidak terjangkau (koneksi putus) sesi tidak ikut dihapus. Karena
   // itu sesi yang tersimpan di browser dihapus langsung dari sini.
   async function logout() {
+    // Selagi masih login: lepas langganan notifikasi perangkat ini.
+    await lepasNotifikasiSaatKeluar()
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) {
       console.warn('Server tidak terjangkau saat keluar, sesi dihapus di perangkat:', error.message)

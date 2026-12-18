@@ -928,6 +928,40 @@ BEGIN
 END;
 $$;
 
+-- Notifikasi web: menyimpan dan melepas langganan browser milik pengguna
+-- yang sedang login. Endpoint yang sama dipakai akun lain (HP bersama)
+-- dipindahkan ke akun yang terakhir mengaktifkan.
+CREATE OR REPLACE FUNCTION simpan_langganan_push(p_endpoint TEXT, p_p256dh TEXT, p_auth TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF NOT is_verified_user() THEN
+        RAISE EXCEPTION 'Akun Anda belum diverifikasi.';
+    END IF;
+    IF p_endpoint IS NULL OR p_endpoint NOT LIKE 'https://%' OR length(p_endpoint) > 1000
+       OR coalesce(p_p256dh, '') = '' OR coalesce(p_auth, '') = '' THEN
+        RAISE EXCEPTION 'Data langganan notifikasi tidak valid.';
+    END IF;
+
+    INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth)
+    VALUES (p_endpoint, auth.uid(), p_p256dh, p_auth)
+    ON CONFLICT (endpoint) DO UPDATE
+        SET user_id = EXCLUDED.user_id, p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, created_at = now();
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION hapus_langganan_push(p_endpoint TEXT)
+RETURNS VOID
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    DELETE FROM push_subscriptions WHERE endpoint = p_endpoint AND user_id = auth.uid();
+$$;
+
 -- Hak menjalankan fungsi: hanya pengguna yang sudah login, kecuali
 -- status_perbaikan() yang juga dibaca pengunjung yang belum login.
 REVOKE EXECUTE ON FUNCTION status_perbaikan(), atur_mode_perbaikan(BOOLEAN) FROM PUBLIC, anon, authenticated;
@@ -950,7 +984,8 @@ REVOKE EXECUTE ON FUNCTION
     batalkan_usulan(UUID, TEXT),
     ubah_status_usulan(UUID, TEXT, TEXT),
     ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
-    tandai_permintaan_dilihat()
+    tandai_permintaan_dilihat(),
+    simpan_langganan_push(TEXT, TEXT, TEXT), hapus_langganan_push(TEXT)
 FROM PUBLIC, anon;
 
 GRANT EXECUTE ON FUNCTION
@@ -969,7 +1004,8 @@ GRANT EXECUTE ON FUNCTION
     batalkan_usulan(UUID, TEXT),
     ubah_status_usulan(UUID, TEXT, TEXT),
     ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
-    tandai_permintaan_dilihat()
+    tandai_permintaan_dilihat(),
+    simpan_langganan_push(TEXT, TEXT, TEXT), hapus_langganan_push(TEXT)
 TO authenticated;
 
 -- Fungsi trigger, tidak untuk dipanggil langsung.

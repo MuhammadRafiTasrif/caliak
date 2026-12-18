@@ -1,18 +1,20 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { KeyRound, Loader2, Save } from 'lucide-react'
+import { Bell, BellOff, KeyRound, Loader2, Save } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import { pesanError } from '../lib/supabaseClient'
+import { aktifkanNotifikasi, keadaanNotifikasi, matikanNotifikasi } from '../services/notifikasiService'
 import { gantiKataSandi, ubahProfilSaya } from '../services/userService'
 
 export default function ProfilSaya() {
   return (
     <>
-      <PageHeader judul="Profil Saya" keterangan="Ubah nama, unit kerja, dan kata sandi akun Anda." />
+      <PageHeader judul="Profil Saya" keterangan="Ubah nama, unit kerja, kata sandi, dan notifikasi akun Anda." />
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <DataDiri />
         <KataSandi />
+        <Notifikasi />
       </div>
     </>
   )
@@ -152,5 +154,119 @@ function KataSandi() {
         Ganti kata sandi
       </button>
     </form>
+  )
+}
+
+// Notifikasi web berlaku per perangkat: setiap HP atau komputer diaktifkan sendiri.
+function Notifikasi() {
+  const { isAdmin } = useAuth()
+  const [keadaan, setKeadaan] = useState('memuat')
+  const [proses, setProses] = useState(false)
+
+  useEffect(() => {
+    let batal = false
+    keadaanNotifikasi()
+      .then((k) => !batal && setKeadaan(k))
+      .catch((err) => {
+        console.warn('Keadaan notifikasi tidak terbaca:', err.message)
+        if (!batal) setKeadaan('mati')
+      })
+    return () => {
+      batal = true
+    }
+  }, [])
+
+  async function aktifkan() {
+    setProses(true)
+    try {
+      await aktifkanNotifikasi()
+      setKeadaan('aktif')
+      toast.success('Notifikasi aktif di perangkat ini.')
+    } catch (err) {
+      if (err.message === 'diblokir') setKeadaan('diblokir')
+      else toast.error(pesanError(err), { duration: 8000 })
+    } finally {
+      setProses(false)
+    }
+  }
+
+  async function matikan() {
+    setProses(true)
+    try {
+      await matikanNotifikasi()
+      setKeadaan('mati')
+      toast.success('Notifikasi dimatikan di perangkat ini.')
+    } catch (err) {
+      toast.error(pesanError(err), { duration: 8000 })
+    } finally {
+      setProses(false)
+    }
+  }
+
+  return (
+    <section className="kartu space-y-3 p-5" aria-labelledby="judul-notifikasi">
+      <h2 id="judul-notifikasi" className="text-base font-semibold text-slate-900">Notifikasi di HP</h2>
+      <p className="text-sm text-slate-600">
+        {isAdmin
+          ? 'CALIAK mengabari perangkat ini saat ada permintaan atau usulan pengadaan baru.'
+          : 'CALIAK mengabari perangkat ini saat status permintaan atau usulan Anda berubah, misalnya disetujui atau ditolak.'}{' '}
+        Aktifkan di setiap HP atau komputer yang Anda pakai.
+      </p>
+
+      {keadaan === 'memuat' && (
+        <p className="flex items-center gap-2 text-sm text-slate-600">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memeriksa perangkat ini...
+        </p>
+      )}
+
+      {keadaan === 'aktif' && (
+        <>
+          <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+            <Bell className="h-4 w-4" aria-hidden="true" /> Notifikasi aktif di perangkat ini.
+          </p>
+          <button type="button" className="btn-sekunder w-full sm:w-auto" onClick={matikan} disabled={proses}>
+            {proses ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <BellOff className="h-4 w-4" aria-hidden="true" />}
+            Matikan notifikasi
+          </button>
+        </>
+      )}
+
+      {keadaan === 'mati' && (
+        <button type="button" className="btn-primer w-full sm:w-auto" onClick={aktifkan} disabled={proses}>
+          {proses ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}
+          Aktifkan notifikasi
+        </button>
+      )}
+
+      {keadaan === 'diblokir' && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          Browser ini memblokir notifikasi dari CALIAK. Buka pengaturan situs (ikon di sebelah kiri alamat web), izinkan
+          Notifikasi, lalu muat ulang halaman ini.
+        </p>
+      )}
+
+      {keadaan === 'iphone-perlu-pasang' && (
+        <div className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">
+          <p>Di iPhone dan iPad, notifikasi hanya bisa diaktifkan dari CALIAK yang dipasang di Layar Utama (iOS 16.4 atau lebih baru):</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>Buka CALIAK di Safari.</li>
+            <li>Ketuk tombol Bagikan, lalu pilih Tambahkan ke Layar Utama.</li>
+            <li>Buka CALIAK dari ikon di Layar Utama, masuk, lalu kembali ke halaman Profil ini.</li>
+          </ol>
+        </div>
+      )}
+
+      {keadaan === 'tidak-didukung' && (
+        <p className="text-sm text-slate-700">Browser ini tidak bisa menerima notifikasi web. Di Android, buka CALIAK dengan Chrome.</p>
+      )}
+
+      {keadaan === 'belum-diatur' && (
+        <p className="text-sm text-slate-700">
+          {isAdmin
+            ? 'Notifikasi belum bisa dipakai: isi VITE_VAPID_PUBLIC_KEY di Environment Variables Vercel, lalu deploy ulang.'
+            : 'Notifikasi belum bisa dipakai karena pengaturannya belum lengkap. Hubungi admin CALIAK.'}
+        </p>
+      )}
+    </section>
   )
 }

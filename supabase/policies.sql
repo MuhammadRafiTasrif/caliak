@@ -20,12 +20,14 @@ ALTER TABLE mode_perbaikan      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usulan_pengadaan   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usulan_status_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usulan_counters    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
 
 -- Hak dasar tabel. Supabase memberi semua hak ke anon dan authenticated
 -- secara bawaan, jadi dicabut dulu lalu diberikan seperlunya.
 REVOKE ALL ON profiles, categories, items, requests, request_items,
               request_status_logs, stock_movements, request_counters,
-              mode_perbaikan, usulan_pengadaan, usulan_status_logs, usulan_counters
+              mode_perbaikan, usulan_pengadaan, usulan_status_logs, usulan_counters,
+              push_subscriptions
 FROM anon, authenticated;
 
 GRANT SELECT ON profiles, categories, items, requests, request_items,
@@ -138,7 +140,8 @@ CREATE POLICY "log usulan: ikut hak baca usulannya"
           AND (u.requester_id = auth.uid() OR is_admin())
     ));
 
--- request_counters, usulan_counters, dan mode_perbaikan tidak punya policy:
+-- request_counters, usulan_counters, mode_perbaikan, dan push_subscriptions
+-- tidak punya policy:
 -- hanya bisa diakses lewat fungsi.
 
 -- Storage: bucket "foto-barang"

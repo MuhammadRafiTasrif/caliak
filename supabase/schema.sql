@@ -271,3 +271,14 @@ CREATE INDEX usulan_logs_usulan_idx ON usulan_status_logs (usulan_id, created_at
 
 CREATE TRIGGER usulan_updated_at BEFORE UPDATE ON usulan_pengadaan
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- Langganan notifikasi web (Web Push), satu baris per browser atau HP.
+-- Hanya diakses lewat fungsi; pengirim notifikasi membacanya di server.
+CREATE TABLE push_subscriptions (
+    endpoint   TEXT PRIMARY KEY,
+    user_id    UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    p256dh     TEXT NOT NULL,
+    auth       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX push_subscriptions_user_idx ON push_subscriptions(user_id);

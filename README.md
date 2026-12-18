@@ -41,6 +41,7 @@ Di **SQL Editor**, buka **New query** untuk setiap file, tempel seluruh isinya, 
 - `supabase/migrasi_009_tolak_pendaftaran.sql` (tolak pendaftaran di Kelola Pengguna). Menambah dua kolom kosong di `profiles` dan dua fungsi, tidak ada akun yang diubah atau dihapus
 - `supabase/migrasi_010_foto_usulan.sql` (foto pada usulan pengadaan, butuh migrasi_008). Menambah satu kolom kosong, memperbarui `buat_usulan`, dan izin unggah foto ke folder `usulan/<id pengguna>/`. Isi tabel tidak diubah
 - `supabase/migrasi_011_usulan_tambah_stok.sql` (usulan tambah stok untuk barang katalog yang stoknya masih ada, butuh migrasi_010). Hanya memperbarui `buat_usulan`, isi tabel tidak diubah
+- `supabase/migrasi_012_notifikasi_push.sql` (notifikasi di HP). Menambah tabel `push_subscriptions` dan dua fungsi, isi tabel yang sudah ada tidak diubah
 
 ### 3. Atur login di Supabase
 
@@ -56,6 +57,10 @@ Salin `.env.example` menjadi `.env`, lalu isi dari **Project Settings > API**:
 ```
 VITE_SUPABASE_URL=https://xxxxxxxx.supabase.co
 VITE_SUPABASE_ANON_KEY=kunci-anon-atau-publishable
+
+# Notifikasi di HP (opsional). Buat pasangan kunci sekali, lihat bagian Notifikasi di HP.
+VITE_VAPID_PUBLIC_KEY=kunci-publik
+VAPID_PRIVATE_KEY=kunci-privat
 ```
 
 Gunakan alamat dasar project (tanpa `/rest/v1/`). Jangan pernah memakai kunci `service_role` atau secret key di sini: kunci itu menembus semua aturan keamanan.
@@ -111,6 +116,18 @@ Akun berikutnya diverifikasi admin lewat menu **Kelola Pengguna**.
 5. Setelah barangnya diambil, pegawai menekan **Barang sudah saya terima** di **Permintaan Saya**, dan statusnya menjadi **Diterima**. Bila pegawai lupa, admin bisa menandainya dari Persetujuan. Stok tidak berubah di langkah ini.
 6. Barang yang stoknya habis bisa diusulkan lewat tombol **Usulkan pengadaan** di Katalog, dan barang yang belum ada di katalog lewat **Usulkan barang baru**. Admin memprosesnya di **Usulan Pengadaan**: akan dibeli PBJ, sudah dibeli PBJ, atau ditolak dengan alasan. Stok tidak bertambah otomatis; barang yang sudah dibeli dicatat lewat Barang Masuk (barang baru ditambahkan dulu di Kelola Barang).
 7. Pegawai melihat perubahan status di **Permintaan Saya** (ada angka penanda di menu).
+
+## Notifikasi di HP
+
+Setiap pengguna menekan **Aktifkan notifikasi** di halaman **Profil**, sekali per HP atau komputer. Di Android cukup dari Chrome. Di iPhone dan iPad (iOS 16.4 atau lebih baru), CALIAK harus dipasang dulu lewat Safari: **Bagikan > Tambahkan ke Layar Utama**, lalu dibuka dari ikon itu. Saat pengguna keluar, langganan di perangkat itu dilepas, jadi HP yang dipakai bergantian tidak menerima notifikasi akun sebelumnya.
+
+Notifikasi memakai sepasang kunci VAPID. Buat sekali dengan perintah ini, lalu isi keduanya di `.env` dan di Environment Variables Vercel:
+
+```
+node -e "const {privateKey}=require('crypto').generateKeyPairSync('ec',{namedCurve:'prime256v1'});const j=privateKey.export({format:'jwk'});console.log('VITE_VAPID_PUBLIC_KEY='+Buffer.concat([Buffer.from([4]),Buffer.from(j.x,'base64url'),Buffer.from(j.y,'base64url')]).toString('base64url'));console.log('VAPID_PRIVATE_KEY='+j.d)"
+```
+
+`VAPID_PRIVATE_KEY` rahasia: jangan diberi awalan `VITE_` dan jangan di-commit. Bila kuncinya diganti, semua pengguna perlu mengaktifkan notifikasi lagi.
 
 ## Mode perbaikan
 
