@@ -6,9 +6,11 @@ import webpush from 'web-push'
 // Fungsi ini mengirim notifikasi ke setiap HP, lalu meminta database membuang
 // HP yang sudah tidak terdaftar.
 export default async function handler(req, res) {
-  const rahasia = process.env.NOTIF_RAHASIA
+  // trim: nilai yang ditempel di Vercel kadang ikut membawa spasi atau baris baru.
+  const rahasia = (process.env.NOTIF_RAHASIA || '').trim()
   if (req.method !== 'POST') return res.status(405).json({ ok: false, pesan: 'Hanya POST' })
-  if (!rahasia || req.headers.authorization !== `Bearer ${rahasia}`) {
+  if (!rahasia) return res.status(500).json({ ok: false, pesan: 'NOTIF_RAHASIA belum terbaca di Vercel' })
+  if (req.headers.authorization !== `Bearer ${rahasia}`) {
     return res.status(401).json({ ok: false, pesan: 'Tidak diizinkan' })
   }
 
