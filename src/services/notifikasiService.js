@@ -7,6 +7,7 @@ const KUNCI_PUBLIK = import.meta.env.VITE_VAPID_PUBLIC_KEY
 //   'iphone-perlu-pasang'  iPhone/iPad yang membuka CALIAK dari Safari, belum dari Layar Utama
 //   'tidak-didukung'       browser tanpa dukungan notifikasi web
 //   'diblokir'             pengguna pernah menolak izin notifikasi
+//   'perlu-izin'           jendela izin ditutup tanpa memilih, atau tidak muncul
 //   'mati' | 'aktif'
 export async function keadaanNotifikasi() {
   if (!KUNCI_PUBLIK) return 'belum-diatur'
@@ -23,7 +24,7 @@ export async function keadaanNotifikasi() {
 
 export async function aktifkanNotifikasi() {
   const izin = await Notification.requestPermission()
-  if (izin !== 'granted') throw new Error(izin === 'denied' ? 'diblokir' : 'Izin notifikasi belum diberikan.')
+  if (izin !== 'granted') throw new Error(izin === 'denied' ? 'diblokir' : 'perlu-izin')
   const reg = await navigator.serviceWorker.ready
   let langganan = await reg.pushManager.getSubscription()
   if (!langganan) {
@@ -45,6 +46,13 @@ export async function matikanNotifikasi() {
   const { error } = await supabase.rpc('hapus_langganan_push', { p_endpoint: langganan.endpoint })
   if (error) throw error
   await langganan.unsubscribe()
+}
+
+// Mengembalikan jumlah perangkat milik pengguna yang dikirimi notifikasi uji.
+export async function kirimNotifikasiUji() {
+  const { data, error } = await supabase.rpc('uji_notifikasi_saya')
+  if (error) throw error
+  return data
 }
 
 // Dipanggil saat keluar, supaya HP yang dipakai bergantian tidak menerima

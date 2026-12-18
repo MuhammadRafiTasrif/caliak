@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { AlertTriangle, ClipboardList, Loader2, PackageCheck, PackagePlus, PlusCircle } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
@@ -29,7 +29,9 @@ const TAB = [
 // sebelum badge di menu dihapus. Tab yang tidak dipilih hanya disembunyikan.
 export default function PermintaanSaya() {
   const { muatUlangBadge } = usePermintaan()
-  const [tab, setTab] = useState('permintaan')
+  // Notifikasi usulan membuka halaman ini dengan ?tab=usulan.
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState(params.get('tab') === 'usulan' ? 'usulan' : 'permintaan')
   const [baru, setBaru] = useState({})
 
   const laporBaru = useCallback((kunci, jumlah) => setBaru((b) => ({ ...b, [kunci]: jumlah })), [])

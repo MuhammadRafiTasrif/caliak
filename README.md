@@ -42,6 +42,7 @@ Di **SQL Editor**, buka **New query** untuk setiap file, tempel seluruh isinya, 
 - `supabase/migrasi_010_foto_usulan.sql` (foto pada usulan pengadaan, butuh migrasi_008). Menambah satu kolom kosong, memperbarui `buat_usulan`, dan izin unggah foto ke folder `usulan/<id pengguna>/`. Isi tabel tidak diubah
 - `supabase/migrasi_011_usulan_tambah_stok.sql` (usulan tambah stok untuk barang katalog yang stoknya masih ada, butuh migrasi_010). Hanya memperbarui `buat_usulan`, isi tabel tidak diubah
 - `supabase/migrasi_012_notifikasi_push.sql` (notifikasi di HP). Menambah tabel `push_subscriptions` dan dua fungsi, isi tabel yang sudah ada tidak diubah
+- `supabase/migrasi_013_kirim_notifikasi.sql` (pengiriman notifikasi, butuh migrasi_012 dan ekstensi pg_net). Menambah pemicu pada `requests` dan `usulan_pengadaan`, isi tabel tidak diubah. Setelahnya jalankan `atur_notifikasi`, lihat bagian Notifikasi di HP
 
 ### 3. Atur login di Supabase
 
@@ -61,6 +62,7 @@ VITE_SUPABASE_ANON_KEY=kunci-anon-atau-publishable
 # Notifikasi di HP (opsional). Buat pasangan kunci sekali, lihat bagian Notifikasi di HP.
 VITE_VAPID_PUBLIC_KEY=kunci-publik
 VAPID_PRIVATE_KEY=kunci-privat
+NOTIF_RAHASIA=teks-acak-minimal-32-karakter
 ```
 
 Gunakan alamat dasar project (tanpa `/rest/v1/`). Jangan pernah memakai kunci `service_role` atau secret key di sini: kunci itu menembus semua aturan keamanan.
@@ -128,6 +130,29 @@ node -e "const {privateKey}=require('crypto').generateKeyPairSync('ec',{namedCur
 ```
 
 `VAPID_PRIVATE_KEY` rahasia: jangan diberi awalan `VITE_` dan jangan di-commit. Bila kuncinya diganti, semua pengguna perlu mengaktifkan notifikasi lagi.
+
+**Pengiriman.** Pemicu di database (`kabari_perubahan`) memanggil `api/kirim-notifikasi.js` di Vercel lewat ekstensi pg_net, dan fungsi itu yang mengirim ke setiap HP:
+
+| Kejadian | Penerima | Ketuk membuka |
+|---|---|---|
+| Permintaan baru | Semua admin | Persetujuan |
+| Usulan pengadaan baru | Semua admin | Usulan Pengadaan |
+| Permintaan disetujui atau ditolak | Pemohon | Permintaan Saya |
+| Usulan akan dibeli, sudah dibeli, atau ditolak | Pemohon | Permintaan Saya, tab Usulan |
+
+Orang yang melakukan aksinya tidak dikabari tentang aksinya sendiri. Bila pengiriman gagal, permintaan dan persetujuan tetap tersimpan.
+
+Pengaturan sekali:
+
+1. Supabase, **Database > Extensions**: nyalakan **pg_net**, lalu jalankan `migrasi_013_kirim_notifikasi.sql` (database baru: sudah ada di file utama).
+2. Buat teks acak untuk `NOTIF_RAHASIA`, misalnya `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Isi di Vercel (tipe Secret) dan di `.env`, lalu redeploy.
+3. Di SQL Editor, simpan alamat pengirim dan rahasia yang sama:
+
+```sql
+SELECT atur_notifikasi('https://caliak.vercel.app/api/kirim-notifikasi', 'NILAI_NOTIF_RAHASIA');
+```
+
+Uji dengan tombol **Kirim notifikasi uji** di Profil. Bila notifikasi tidak muncul, cek **Logs** di Vercel untuk `/api/kirim-notifikasi`, dan di SQL Editor: `SELECT status_code, content FROM net._http_response ORDER BY created DESC LIMIT 5;`. Jawaban 401 berarti rahasia di Vercel dan di database berbeda.
 
 ## Mode perbaikan
 

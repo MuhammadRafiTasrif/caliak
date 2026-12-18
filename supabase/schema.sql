@@ -282,3 +282,11 @@ CREATE TABLE push_subscriptions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX push_subscriptions_user_idx ON push_subscriptions(user_id);
+
+-- Alamat fungsi pengirim notifikasi di Vercel dan rahasia bersamanya.
+-- Diisi lewat atur_notifikasi(), hanya dibaca fungsi database.
+CREATE TABLE pengaturan_notifikasi (
+    id      BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+    url     TEXT NOT NULL,
+    rahasia TEXT NOT NULL
+);

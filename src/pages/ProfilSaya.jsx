@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Bell, BellOff, KeyRound, Loader2, Save } from 'lucide-react'
+import { Bell, BellOff, KeyRound, Loader2, Save, Send } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import { useAuth } from '../context/AuthContext'
 import { pesanError } from '../lib/supabaseClient'
-import { aktifkanNotifikasi, keadaanNotifikasi, matikanNotifikasi } from '../services/notifikasiService'
+import { aktifkanNotifikasi, keadaanNotifikasi, kirimNotifikasiUji, matikanNotifikasi } from '../services/notifikasiService'
 import { gantiKataSandi, ubahProfilSaya } from '../services/userService'
 
 export default function ProfilSaya() {
@@ -183,8 +183,21 @@ function Notifikasi() {
       setKeadaan('aktif')
       toast.success('Notifikasi aktif di perangkat ini.')
     } catch (err) {
-      if (err.message === 'diblokir') setKeadaan('diblokir')
+      if (err.message === 'diblokir' || err.message === 'perlu-izin') setKeadaan(err.message)
       else toast.error(pesanError(err), { duration: 8000 })
+    } finally {
+      setProses(false)
+    }
+  }
+
+  async function kirimUji() {
+    setProses(true)
+    try {
+      const jumlah = await kirimNotifikasiUji()
+      if (jumlah > 0) toast.success(`Notifikasi uji dikirim ke ${jumlah} perangkat Anda. Biasanya muncul dalam beberapa detik.`, { duration: 6000 })
+      else toast.error('Belum ada perangkat Anda yang terdaftar. Tekan Matikan, lalu Aktifkan lagi.', { duration: 8000 })
+    } catch (err) {
+      toast.error(pesanError(err), { duration: 8000 })
     } finally {
       setProses(false)
     }
@@ -224,14 +237,31 @@ function Notifikasi() {
           <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
             <Bell className="h-4 w-4" aria-hidden="true" /> Notifikasi aktif di perangkat ini.
           </p>
-          <button type="button" className="btn-sekunder w-full sm:w-auto" onClick={matikan} disabled={proses}>
-            {proses ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <BellOff className="h-4 w-4" aria-hidden="true" />}
-            Matikan notifikasi
-          </button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button type="button" className="btn-sekunder" onClick={kirimUji} disabled={proses}>
+              {proses ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
+              Kirim notifikasi uji
+            </button>
+            <button type="button" className="btn-sekunder" onClick={matikan} disabled={proses}>
+              <BellOff className="h-4 w-4" aria-hidden="true" />
+              Matikan notifikasi
+            </button>
+          </div>
         </>
       )}
 
-      {keadaan === 'mati' && (
+      {keadaan === 'perlu-izin' && (
+        <div className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">
+          <p>Chrome belum mendapat jawaban Izinkan. Coba langkah ini:</p>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>Tekan Aktifkan notifikasi lagi. Bila muncul pertanyaan izin, pilih Izinkan. Di sebagian HP pertanyaannya muncul kecil di bawah layar atau berupa ikon lonceng di samping alamat web.</li>
+            <li>Bila tidak muncul apa pun, ketuk ikon di sebelah kiri alamat web, buka Izin atau Setelan situs, lalu ubah Notifikasi menjadi Izinkan.</li>
+            <li>Masih belum bisa? Di Setelan HP, buka Aplikasi, Chrome, Notifikasi, lalu nyalakan.</li>
+          </ol>
+        </div>
+      )}
+
+      {(keadaan === 'mati' || keadaan === 'perlu-izin') && (
         <button type="button" className="btn-primer w-full sm:w-auto" onClick={aktifkan} disabled={proses}>
           {proses ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Bell className="h-4 w-4" aria-hidden="true" />}
           Aktifkan notifikasi
