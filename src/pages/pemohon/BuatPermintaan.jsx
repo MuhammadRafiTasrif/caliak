@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { AlertTriangle, LayoutGrid, Loader2, Send, ShoppingBasket, Trash2 } from 'lucide-react'
+import { AlertTriangle, LayoutGrid, Loader2, Minus, PackagePlus, Plus, Send, ShoppingBasket, Trash2 } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import EmptyState from '../../components/EmptyState'
 import Loading from '../../components/Loading'
 import { FotoBarang, KodeBarang } from '../../components/barang/TampilanBarang'
+import FormUsulan from '../../components/usulan/FormUsulan'
 import { usePermintaan } from '../../context/PermintaanContext'
 import { pesanError } from '../../lib/supabaseClient'
 import { ambilBarangDenganId } from '../../services/itemService'
@@ -21,6 +22,8 @@ export default function BuatPermintaan() {
   const [tanggal, setTanggal] = useState(hariIni())
   const [errors, setErrors] = useState({})
   const [mengirim, setMengirim] = useState(false)
+  const [usulBaru, setUsulBaru] = useState(false)
+  const formUsulan = usulBaru && <FormUsulan onTutup={() => setUsulBaru(false)} />
 
   // Perbarui nama dan stok isi keranjang dari database, sekali saat halaman dibuka.
   useEffect(() => {
@@ -102,14 +105,21 @@ export default function BuatPermintaan() {
         <PageHeader judul="Buat Permintaan" />
         <div className="kartu">
           <EmptyState ikon={ShoppingBasket} judul="Belum ada barang yang dipilih"
-            pesan="Pilih barang dan jumlahnya di Katalog, lalu kembali ke halaman ini untuk mengajukan."
+            pesan="Pilih barang dan jumlahnya di Katalog, lalu kembali ke halaman ini untuk mengajukan. Barang yang belum ada di katalog bisa diusulkan untuk dibeli."
             aksi={
-              <Link to="/katalog" className="btn-primer">
-                <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                Buka Katalog
-              </Link>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Link to="/katalog" className="btn-primer">
+                  <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                  Buka Katalog
+                </Link>
+                <button type="button" className="btn-sekunder" onClick={() => setUsulBaru(true)}>
+                  <PackagePlus className="h-4 w-4" aria-hidden="true" />
+                  Usulkan barang baru
+                </button>
+              </div>
             } />
         </div>
+        {formUsulan}
       </>
     )
   }
@@ -149,24 +159,41 @@ export default function BuatPermintaan() {
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 flex items-end gap-2 sm:pl-[4.25rem]">
-                  <div className="w-32">
-                    <label htmlFor={`jumlah-${b.id}`} className="label">Jumlah ({b.satuan})</label>
+                <label htmlFor={`jumlah-${b.id}`} className="label mt-3 sm:pl-[4.25rem]">Jumlah ({b.satuan})</label>
+                <div className="flex items-center justify-between gap-2 sm:justify-start sm:pl-[4.25rem]">
+                  {/* Tombol kurang dan tambah untuk jempol; angkanya tetap bisa diketik untuk jumlah besar. */}
+                  <div className="flex items-center gap-1" role="group" aria-label={`Jumlah ${b.nama}`}>
+                    <button type="button" className="btn-sekunder h-11 w-11 px-0" aria-label="Kurangi satu"
+                      disabled={!Number.isFinite(b.jumlah) || b.jumlah <= 1}
+                      onClick={() => ubahJumlah(b.id, b.jumlah - 1)}>
+                      <Minus className="h-4 w-4" aria-hidden="true" />
+                    </button>
                     <input id={`jumlah-${b.id}`} type="number" min="1" max={b.stok} step="1" inputMode="numeric"
                       value={Number.isFinite(b.jumlah) ? b.jumlah : ''}
                       onChange={(e) => ubahJumlah(b.id, e.target.value === '' ? NaN : Number(e.target.value))}
-                      className={`input ${errors[b.id] ? 'input-error' : ''}`} />
+                      className={`input w-20 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${errors[b.id] ? 'input-error' : ''}`} />
+                    <button type="button" className="btn-sekunder h-11 w-11 px-0" aria-label="Tambah satu"
+                      disabled={Number.isFinite(b.jumlah) && b.jumlah >= b.stok}
+                      onClick={() => ubahJumlah(b.id, Number.isFinite(b.jumlah) ? b.jumlah + 1 : 1)}>
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                    </button>
                   </div>
-                  <button type="button" className="btn-sekunder" onClick={() => hapusDariKeranjang(b.id)}
-                    aria-label={`Hapus ${b.nama} dari permintaan`}>
+                  <button type="button" className="btn-sekunder h-11 w-11 px-0 text-red-700 dark:text-red-400 sm:ml-4"
+                    onClick={() => hapusDariKeranjang(b.id)} aria-label={`Hapus ${b.nama} dari permintaan`} title="Hapus dari permintaan">
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    Hapus
                   </button>
                 </div>
                 {errors[b.id] && <p className="teks-error sm:pl-[4.25rem]">{errors[b.id]}</p>}
               </li>
             ))}
           </ul>
+          <div className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-600">Barang yang Anda butuhkan belum ada di katalog?</p>
+            <button type="button" className="btn-sekunder" onClick={() => setUsulBaru(true)}>
+              <PackagePlus className="h-4 w-4" aria-hidden="true" />
+              Usulkan barang baru
+            </button>
+          </div>
         </section>
 
         <section className="kartu space-y-4 p-5" aria-labelledby="judul-detail">
@@ -190,6 +217,7 @@ export default function BuatPermintaan() {
           </button>
         </section>
       </form>
+      {formUsulan}
     </>
   )
 }

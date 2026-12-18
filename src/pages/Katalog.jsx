@@ -12,7 +12,7 @@ import Penomoran from '../components/Penomoran'
 import { useAuth } from '../context/AuthContext'
 import { usePermintaan } from '../context/PermintaanContext'
 import { pesanError } from '../lib/supabaseClient'
-import { ambilHalamanBarang, ambilKategori } from '../services/itemService'
+import { ambilHalamanBarang } from '../services/itemService'
 import { formatAngka } from '../utils/format'
 import useTunda from '../utils/useTunda'
 import useHalaman from '../utils/useHalaman'
@@ -24,7 +24,6 @@ export default function Katalog() {
   const { keranjang } = usePermintaan()
   const [daftar, setDaftar] = useState([])
   const [total, setTotal] = useState(0)
-  const [kategori, setKategori] = useState([])
   const [memuat, setMemuat] = useState(true)
   const [error, setError] = useState('')
   const [detail, setDetail] = useState(null)
@@ -32,10 +31,9 @@ export default function Katalog() {
   const [usulan, setUsulan] = useState(null)
 
   const [cari, setCari] = useState('')
-  const [kategoriId, setKategoriId] = useState('')
   const [hanyaTersedia, setHanyaTersedia] = useState(true)
   const cariTertunda = useTunda(cari)
-  const { halaman, keHalaman, keAwal } = useHalaman(`${cariTertunda}|${kategoriId}|${hanyaTersedia}`)
+  const { halaman, keHalaman, keAwal } = useHalaman(`${cariTertunda}|${hanyaTersedia}`)
 
   const muat = useCallback(async () => {
     setMemuat(true)
@@ -43,7 +41,6 @@ export default function Katalog() {
     try {
       const hasil = await ambilHalamanBarang({
         cari: cariTertunda,
-        kategoriId,
         hanyaTersedia,
         status: 'aktif',
         halaman,
@@ -58,15 +55,11 @@ export default function Katalog() {
       setMemuat(false)
     }
     // keAwal sengaja tidak ikut: fungsinya dibuat ulang setiap render.
-  }, [cariTertunda, kategoriId, hanyaTersedia, halaman])
+  }, [cariTertunda, hanyaTersedia, halaman])
 
   useEffect(() => {
     muat()
   }, [muat])
-
-  useEffect(() => {
-    ambilKategori().then(setKategori).catch(() => {})
-  }, [])
 
   const jumlahDipilih = keranjang.length
 
@@ -84,29 +77,26 @@ export default function Katalog() {
         }
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
-        <div className="relative">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+        <div className="relative flex-1">
           <label htmlFor="cari" className="sr-only">Cari nama atau kode barang</label>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
           <input id="cari" type="search" value={cari} onChange={(e) => setCari(e.target.value)} className="input pl-9"
             placeholder="Cari nama atau kode barang" />
         </div>
-        <div>
-          <label htmlFor="filterKategori" className="sr-only">Kategori</label>
-          <select id="filterKategori" value={kategoriId} onChange={(e) => setKategoriId(e.target.value)} className="input">
-            <option value="">Semua kategori</option>
-            {kategori.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
-          </select>
+        {/* Dua pilihan tampilan stok. Barang yang stoknya habis hanya muncul di "Semua barang",
+            dan di sanalah tombol usulan pengadaannya. */}
+        <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-300 bg-permukaan sm:w-72" role="group" aria-label="Tampilkan barang">
+          {[[true, 'Stok tersedia'], [false, 'Semua barang']].map(([nilai, label]) => (
+            <button key={label} type="button" aria-pressed={hanyaTersedia === nilai} onClick={() => setHanyaTersedia(nilai)}
+              className={`min-h-11 px-3 text-sm font-medium transition-colors ${
+                hanyaTersedia === nilai ? 'latar-merek-datar text-white' : 'text-slate-700 hover:bg-slate-100'
+              }`}>
+              {label}
+            </button>
+          ))}
         </div>
       </div>
-      <label className="mb-4 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
-        <input type="checkbox" checked={hanyaTersedia} onChange={(e) => setHanyaTersedia(e.target.checked)}
-          className="h-5 w-5 accent-primer-700" />
-        Hanya tampilkan barang yang tersedia
-      </label>
-      {hanyaTersedia && (
-        <p className="-mt-3 mb-4 text-sm text-slate-600">Hilangkan centang untuk melihat barang yang stoknya habis dan mengusulkannya.</p>
-      )}
 
       {memuat && daftar.length === 0 ? (
         <div className="kartu"><Loading teks="Memuat katalog barang..." /></div>
@@ -117,11 +107,11 @@ export default function Katalog() {
         </div>
       ) : daftar.length === 0 ? (
         <div className="kartu">
-          {cariTertunda || kategoriId ? (
+          {cariTertunda ? (
             <EmptyState ikon={SearchX} judul="Tidak ada barang yang cocok"
               pesan={hanyaTersedia
-                ? 'Coba kata lain, atau hilangkan centang "Hanya tampilkan barang yang tersedia". Bila barangnya memang belum ada, usulkan untuk dibeli.'
-                : 'Coba kata pencarian atau kategori lain. Bila barangnya memang belum ada, usulkan untuk dibeli.'}
+                ? 'Coba kata lain, atau pilih "Semua barang" untuk ikut mencari barang yang stoknya habis. Bila barangnya memang belum ada, usulkan untuk dibeli.'
+                : 'Coba kata pencarian lain. Bila barangnya memang belum ada, usulkan untuk dibeli.'}
               aksi={
                 <button type="button" className="btn-sekunder" onClick={() => setUsulan({ barang: null })}>
                   <PackagePlus className="h-4 w-4" aria-hidden="true" />
@@ -140,7 +130,7 @@ export default function Katalog() {
               jadi daftar padat lebih cepat dibaca daripada kotak foto besar. */}
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {daftar.map((b) => (
-              <ItemCard key={b.id} barang={b} horizontal onBuka={() => setDetail(b)}>
+              <ItemCard key={b.id} barang={b} horizontal tampilKategori={false} onBuka={() => setDetail(b)}>
                 <PilihBarang barang={b} onUsulkan={() => setUsulan({ barang: b })} />
               </ItemCard>
             ))}

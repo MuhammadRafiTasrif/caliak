@@ -38,8 +38,8 @@ const MENU_ADMIN = [
 
 const MENU_PEMOHON = [
   { ke: '/katalog', label: 'Katalog', ikon: LayoutGrid },
-  { ke: '/permintaan/baru', label: 'Buat Permintaan', ikon: PlusCircle },
-  { ke: '/permintaan-saya', label: 'Permintaan Saya', ikon: ClipboardList, badge: 'pembaruan' },
+  { ke: '/permintaan/baru', label: 'Buat Permintaan', pendek: 'Ajukan', ikon: PlusCircle },
+  { ke: '/permintaan-saya', label: 'Permintaan Saya', pendek: 'Permintaan', ikon: ClipboardList, badge: 'pembaruan' },
 ]
 
 // Di HP, menu bawah pemohon memuat Profil juga karena nama di navbar disembunyikan.
@@ -243,7 +243,7 @@ function LayoutPemohon() {
     <div className="min-h-screen pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
       <header data-gelap className="sticky top-0 z-30 latar-merek-datar">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2 sm:px-6">
-          <Brand terang />
+          <Brand terang tagline="lebar" />
 
           <nav className="hidden items-center gap-1 md:flex">
             {MENU_PEMOHON.map((m) => (
@@ -312,7 +312,7 @@ function LayoutPemohon() {
               <m.ikon className="h-5 w-5" aria-hidden="true" />
               <AngkaBadge jenis={m.badge} className="absolute -right-3 -top-2" />
             </span>
-            {m.label}
+            {m.pendek ?? m.label}
           </NavLink>
         ))}
       </nav>

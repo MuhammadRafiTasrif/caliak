@@ -1,6 +1,7 @@
 import { PackageSearch } from 'lucide-react'
 
 // Logo dan nama aplikasi. `terang` dipakai di atas latar biru tua.
+// tagline 'lebar': kepanjangan CALIAK disembunyikan di HP supaya header tetap satu baris.
 export default function Brand({ terang = false, tagline = true }) {
   return (
     <div className="flex items-center gap-3">
@@ -16,7 +17,7 @@ export default function Brand({ terang = false, tagline = true }) {
           CALIAK
         </p>
         {tagline && (
-          <p className={`text-[11px] leading-snug ${terang ? 'text-white/90' : 'text-slate-600'}`}>
+          <p className={`text-[11px] leading-snug ${terang ? 'text-white/90' : 'text-slate-600'} ${tagline === 'lebar' ? 'hidden sm:block' : ''}`}>
             Catatan Logistik Akurat dan Informasi Ketersediaan
           </p>
         )}
