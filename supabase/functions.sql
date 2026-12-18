@@ -496,14 +496,20 @@ $$;
 --   Barang katalog yang stoknya habis: isi p_item_id. Nama dan satuan diambil
 --   dari katalog, p_nama_barang dan p_satuan diabaikan.
 --   Barang yang belum ada di katalog: p_item_id NULL, nama dan satuan wajib.
+--   p_foto_url (opsional, migrasi_010): foto contoh barang yang sudah diunggah
+--   pengguna ke foto-barang/usulan/<id pengguna>/.
 -- Mengembalikan nomor usulan.
+-- Versi tanpa p_foto_url dihapus dulu: bila keduanya ada, panggilan tanpa
+-- foto jadi ambigu.
+DROP FUNCTION IF EXISTS buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT);
 CREATE OR REPLACE FUNCTION buat_usulan(
     p_item_id     UUID,
     p_nama_barang TEXT,
     p_spesifikasi TEXT,
     p_jumlah      INTEGER,
     p_satuan      TEXT,
-    p_keperluan   TEXT
+    p_keperluan   TEXT,
+    p_foto_url    TEXT DEFAULT NULL
 )
 RETURNS TEXT
 LANGUAGE plpgsql
@@ -551,6 +557,14 @@ BEGIN
        OR length(COALESCE(p_spesifikasi, '')) > 1000 OR length(p_keperluan) > 1000 THEN
         RAISE EXCEPTION 'Isian terlalu panjang.';
     END IF;
+    -- Hanya foto di folder pengguna sendiri, supaya admin tidak diarahkan ke
+    -- gambar dari situs lain.
+    IF p_foto_url IS NOT NULL AND (
+        length(p_foto_url) > 500
+        OR p_foto_url !~ ('^https?://[^\s]+/storage/v1/object/public/foto-barang/usulan/' || auth.uid()::TEXT || '/[^/\s]+$')
+    ) THEN
+        RAISE EXCEPTION 'Alamat foto tidak sah. Unggah ulang fotonya.';
+    END IF;
 
     INSERT INTO usulan_counters (tahun, terakhir) VALUES (v_tahun, 1)
     ON CONFLICT (tahun) DO UPDATE SET terakhir = usulan_counters.terakhir + 1
@@ -558,9 +572,9 @@ BEGIN
     v_nomor := 'USL-' || v_tahun || '-' || lpad(v_urut::TEXT, 4, '0');
 
     INSERT INTO usulan_pengadaan
-        (nomor, requester_id, item_id, nama_barang, spesifikasi, jumlah, satuan, keperluan)
+        (nomor, requester_id, item_id, nama_barang, spesifikasi, jumlah, satuan, keperluan, foto_url)
     VALUES
-        (v_nomor, auth.uid(), p_item_id, v_nama, NULLIF(trim(p_spesifikasi), ''), p_jumlah, v_satuan, trim(p_keperluan));
+        (v_nomor, auth.uid(), p_item_id, v_nama, NULLIF(trim(p_spesifikasi), ''), p_jumlah, v_satuan, trim(p_keperluan), p_foto_url);
 
     INSERT INTO usulan_status_logs (usulan_id, status, catatan, changed_by)
     SELECT id, 'diajukan', 'Usulan diajukan', auth.uid() FROM usulan_pengadaan WHERE nomor = v_nomor;
@@ -934,7 +948,7 @@ REVOKE EXECUTE ON FUNCTION
     batalkan_permintaan(UUID, TEXT),
     tandai_diterima(UUID, TEXT),
     ubah_profil_saya(TEXT, TEXT),
-    buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT),
+    buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT),
     batalkan_usulan(UUID, TEXT),
     ubah_status_usulan(UUID, TEXT, TEXT),
     ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
@@ -953,7 +967,7 @@ GRANT EXECUTE ON FUNCTION
     batalkan_permintaan(UUID, TEXT),
     tandai_diterima(UUID, TEXT),
     ubah_profil_saya(TEXT, TEXT),
-    buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT),
+    buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT),
     batalkan_usulan(UUID, TEXT),
     ubah_status_usulan(UUID, TEXT, TEXT),
     ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
@@ -963,5 +977,5 @@ TO authenticated;
 -- Fungsi trigger, tidak untuk dipanggil langsung.
 -- cegah_ubah_akun_sendiri dibuat di schema.sql (atau migrasi_002), jadi
 -- jalankan file itu dulu sebelum file ini.
-REVOKE EXECUTE ON FUNCTION set_updated_at(), handle_new_user(), cegah_ubah_akun_sendiri(), bersihkan_penolakan()
+REVOKE EXECUTE ON FUNCTION set_updated_at(), handle_new_user(), cegah_ubah_akun_sendiri()
 FROM PUBLIC, anon, authenticated;

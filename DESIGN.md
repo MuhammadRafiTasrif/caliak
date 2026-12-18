@@ -63,6 +63,7 @@ posisi tombol. Gerak hanya pada hover, fokus, dan laci menu. Pengecualian: halam
 | Katalog pemohon tanpa filter kategori; stok dipilih lewat dua tombol "Stok tersedia" dan "Semua barang" | Di HP, kotak cari, pilihan kategori, kotak centang, dan petunjuknya memakan hampir satu layar sebelum barang pertama. Pemohon mencari barang dengan nama, bukan kategori. Dua tombol lebih jelas daripada kotak centang yang perlu kalimat petunjuk. Kategori tetap ada di detail barang dan di Kelola Barang. |
 | Di HP, kepanjangan CALIAK disembunyikan dan label menu bawah dipendekkan (Ajukan, Permintaan) | Kepanjangan membuat header pemohon dua baris, dan label "Buat Permintaan" dan "Permintaan Saya" berdempetan di lebar 360px. |
 | Jumlah di Buat Permintaan memakai tombol kurang dan tambah | Sama dengan pengatur jumlah di Katalog dan mudah ditekan jempol; angkanya tetap bisa diketik untuk jumlah besar. |
+| Foto usulan opsional dan langsung dikompres tanpa jendela potong | Foto usulan hanya contoh untuk PBJ, jadi langkah potong tidak sepadan dengan repotnya di HP. Foto disimpan di folder milik pengguna, dan `buat_usulan` hanya menerima alamat dari folder itu supaya admin tidak diarahkan ke gambar dari situs lain. |
 | Tombol Usulkan pengadaan menggantikan tulisan "Stok habis" di kartu Katalog | Pegawai yang menemukan barang habis langsung punya jalan keluar di tempat yang sama. |
 | Garis fokus magenta di area terang, putih di area bergradasi | Pengguna keyboard harus selalu bisa melihat posisinya. |
 

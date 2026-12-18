@@ -2,6 +2,8 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { Loader2, Send } from 'lucide-react'
 import Modal from '../Modal'
+import ImageUpload from '../ImageUpload'
+import { useAuth } from '../../context/AuthContext'
 import { FotoBarang, KodeBarang } from '../barang/TampilanBarang'
 import { pesanError } from '../../lib/supabaseClient'
 import { buatUsulan } from '../../services/usulanService'
@@ -14,6 +16,8 @@ export default function FormUsulan({ barang = null, onTutup }) {
   const [isi, setIsi] = useState({ nama: '', spesifikasi: '', jumlah: '1', satuan: '', keperluan: '' })
   const [galat, setGalat] = useState({})
   const [mengirim, setMengirim] = useState(false)
+  const [foto, setFoto] = useState(null)
+  const { user } = useAuth()
 
   // Pesan galat sebuah isian hilang begitu isian itu diubah.
   const ubah = (kunci) => (e) => {
@@ -41,6 +45,8 @@ export default function FormUsulan({ barang = null, onTutup }) {
         jumlah,
         satuan: baru ? isi.satuan.trim() : null,
         keperluan: isi.keperluan.trim(),
+        foto,
+        userId: user.id,
       })
       toast.success(`Usulan ${nomor} terkirim. Pantau statusnya di Permintaan Saya.`, { duration: 6000 })
       onTutup()
@@ -107,6 +113,9 @@ export default function FormUsulan({ barang = null, onTutup }) {
             className={`input ${galat.keperluan ? 'input-error' : ''}`} placeholder="Contoh: untuk pelatihan petugas Sensus Ekonomi" />
           {galat.keperluan && <p className="teks-error">{galat.keperluan}</p>}
         </div>
+
+        <ImageUpload id="usulanFoto" label="Foto barang (opsional)" bisaDipotong={false} onChange={setFoto}
+          keterangan="Contoh barang yang dimaksud, agar PBJ tidak salah beli. JPG, PNG, atau WebP, otomatis dikecilkan hingga di bawah 2 MB." />
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button type="button" className="btn-sekunder" onClick={onTutup} disabled={mengirim}>Batal</button>

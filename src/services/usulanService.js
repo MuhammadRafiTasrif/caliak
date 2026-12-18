@@ -1,19 +1,41 @@
 import { supabase } from '../lib/supabaseClient'
+import { hapusFoto, unggahFoto } from './itemService'
 
 // usulan_pengadaan punya dua relasi ke profiles (pemohon dan admin yang
 // menangani), jadi nama relasinya harus disebut.
-const KOLOM_USULAN = `
+const kolomUsulan = (denganFoto) => `
   id, nomor, requester_id, item_id, nama_barang, spesifikasi, jumlah, satuan, keperluan,
-  status, catatan_admin, ada_pembaruan, created_at, updated_at,
+  status, catatan_admin, ada_pembaruan, created_at, updated_at,${denganFoto ? ' foto_url,' : ''}
   pemohon:profiles!usulan_pengadaan_requester_id_fkey(nama, nip, unit_kerja),
   barang:items(nama, kode_unik, satuan, stok, foto_url)
 `
+
+// Kolom foto_url baru ada setelah migrasi_010. Sebelum itu daftar usulan
+// dimuat tanpa foto supaya halaman tetap terbuka.
+async function muatUsulan(buatQuery) {
+  const hasil = await buatQuery(kolomUsulan(true))
+  if (hasil.error?.message?.includes('foto_url')) return buatQuery(kolomUsulan(false))
+  return hasil
+}
+
+const PESAN_MIGRASI = 'Database belum diperbarui. Jalankan file migrasi terbaru di SQL Editor Supabase.'
 
 // Pembuatan dan perubahan status lewat fungsi database (supabase/functions.sql).
 
 // itemId diisi untuk barang katalog yang stoknya habis; kosong untuk barang
 // yang belum ada di katalog (namaBarang dan satuan wajib). Mengembalikan nomor usulan.
-export async function buatUsulan({ itemId = null, namaBarang = null, spesifikasi = null, jumlah, satuan = null, keperluan }) {
+// foto (opsional): File yang sudah dikompres, diunggah ke usulan/<id pengguna>/.
+export async function buatUsulan({ itemId = null, namaBarang = null, spesifikasi = null, jumlah, satuan = null, keperluan, foto = null, userId }) {
+  let fotoUrl = null
+  if (foto) {
+    try {
+      fotoUrl = await unggahFoto(foto, `usulan/${userId}`)
+    } catch (err) {
+      // Sebelum migrasi_010, pemohon belum boleh mengunggah ke penyimpanan.
+      if (err.message?.includes('row-level security')) throw new Error(PESAN_MIGRASI)
+      throw err
+    }
+  }
   const { data, error } = await supabase.rpc('buat_usulan', {
     p_item_id: itemId,
     p_nama_barang: namaBarang,
@@ -21,8 +43,13 @@ export async function buatUsulan({ itemId = null, namaBarang = null, spesifikasi
     p_jumlah: jumlah,
     p_satuan: satuan,
     p_keperluan: keperluan,
+    // Tanpa foto, parameternya tidak dikirim supaya tetap jalan sebelum migrasi_010.
+    ...(fotoUrl && { p_foto_url: fotoUrl }),
   })
-  if (error) throw error
+  if (error) {
+    if (fotoUrl) await hapusFoto(fotoUrl)
+    throw error
+  }
   return data
 }
 
@@ -43,12 +70,12 @@ export async function ubahStatusUsulan(id, statusBaru, catatan) {
 
 export async function ambilUsulanSaya(userId, { halaman = 1, ukuran = 20 } = {}) {
   const dari = (halaman - 1) * ukuran
-  const { data, count, error } = await supabase
+  const { data, count, error } = await muatUsulan((kolom) => supabase
     .from('usulan_pengadaan')
-    .select(KOLOM_USULAN, { count: 'exact' })
+    .select(kolom, { count: 'exact' })
     .eq('requester_id', userId)
     .order('created_at', { ascending: false })
-    .range(dari, dari + ukuran - 1)
+    .range(dari, dari + ukuran - 1))
   if (error) throw error
   return { data, total: count ?? 0 }
 }
@@ -56,17 +83,17 @@ export async function ambilUsulanSaya(userId, { halaman = 1, ukuran = 20 } = {})
 // Untuk admin. Yang masih diajukan diurutkan dari yang paling lama menunggu.
 export async function ambilDaftarUsulan({ status, halaman = 1, ukuran = 20 } = {}) {
   const dari = (halaman - 1) * ukuran
-  let query = supabase.from('usulan_pengadaan').select(KOLOM_USULAN, { count: 'exact' })
-  if (status) query = query.eq('status', status)
-  const { data, count, error } = await query
-    .order('created_at', { ascending: status === 'diajukan' })
-    .range(dari, dari + ukuran - 1)
+  const { data, count, error } = await muatUsulan((kolom) => {
+    let query = supabase.from('usulan_pengadaan').select(kolom, { count: 'exact' })
+    if (status) query = query.eq('status', status)
+    return query.order('created_at', { ascending: status === 'diajukan' }).range(dari, dari + ukuran - 1)
+  })
   if (error) throw error
   return { data, total: count ?? 0 }
 }
 
 export async function ambilUsulan(id) {
-  const { data, error } = await supabase.from('usulan_pengadaan').select(KOLOM_USULAN).eq('id', id).single()
+  const { data, error } = await muatUsulan((kolom) => supabase.from('usulan_pengadaan').select(kolom).eq('id', id).single())
   if (error) throw error
   return data
 }

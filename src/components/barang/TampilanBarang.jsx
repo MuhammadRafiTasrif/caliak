@@ -30,8 +30,10 @@ export function FotoBarang({ url, nama, className = 'h-12 w-12', utuh = false })
 export function FotoBisaDiperbesar({ barang, className = 'h-16 w-16' }) {
   const [buka, setBuka] = useState(false)
   if (!barang?.foto_url) return <FotoBarang nama={barang?.nama} className={className} />
+  // Foto sering ada di baris yang bisa diklik untuk membuka detail. Klik di foto
+  // dan di jendela fotonya tidak boleh ikut membuka detail itu.
   return (
-    <>
+    <span className="contents" onClick={(e) => e.stopPropagation()}>
       <button type="button" onClick={() => setBuka(true)} aria-label={`Perbesar foto ${barang.nama}`}
         className="shrink-0 rounded-lg ring-primer-600 transition-shadow hover:ring-2">
         <FotoBarang url={barang.foto_url} nama={barang.nama} className={className} />
@@ -39,7 +41,7 @@ export function FotoBisaDiperbesar({ barang, className = 'h-16 w-16' }) {
       <Modal terbuka={buka} onTutup={() => setBuka(false)} judul={barang.nama} lebar="max-w-xl">
         <FotoBarang url={barang.foto_url} nama={barang.nama} utuh className="aspect-square w-full" />
       </Modal>
-    </>
+    </span>
   )
 }
 

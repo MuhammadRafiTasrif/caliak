@@ -11,7 +11,8 @@ import { formatUkuranFile } from '../utils/format'
 //   null  -> pengguna menghapus foto
 // Selama onChange belum dipanggil, foto lama (urlAwal) dianggap tidak berubah.
 // bentukPotong: bentuk awal di jendela Potong foto ('persegi', '4:3', '3:4', 'asli').
-export default function ImageUpload({ id, label, keterangan, urlAwal, onChange, bentukPotong = 'persegi' }) {
+// bisaDipotong={false}: foto langsung dikompres begitu dipilih, tanpa jendela Potong foto.
+export default function ImageUpload({ id, label, keterangan, urlAwal, onChange, bentukPotong = 'persegi', bisaDipotong = true }) {
   const inputRef = useRef(null)
   const [pratinjau, setPratinjau] = useState(urlAwal || null)
   // Foto asli yang dipilih, disimpan agar bisa dipotong ulang.
@@ -40,6 +41,10 @@ export default function ImageUpload({ id, label, keterangan, urlAwal, onChange, 
     e.target.value = ''
     if (!file) return
     setError('')
+    if (!bisaDipotong) {
+      olah(file, null)
+      return
+    }
     try {
       periksaFoto(file)
       setAsli({ file, url: URL.createObjectURL(file) })
@@ -51,14 +56,16 @@ export default function ImageUpload({ id, label, keterangan, urlAwal, onChange, 
   }
 
   // potong: null berarti foto dipakai utuh.
-  async function simpan(potong) {
+  const simpan = (potong) => olah(asli.file, potong, asli.url)
+
+  async function olah(file, potong, urlAsli) {
     setMemproses(true)
     setError('')
     try {
-      const sumber = potong ? await potongGambar(asli.url, potong.area, potong.putar, asli.file.name) : asli.file
+      const sumber = potong ? await potongGambar(urlAsli, potong.area, potong.putar, file.name) : file
       const hasil = await kompresGambar(sumber)
       setPratinjau(URL.createObjectURL(hasil))
-      setInfo(`${formatUkuranFile(asli.file.size)} ${potong ? 'dipotong dan ' : ''}dikompres menjadi ${formatUkuranFile(hasil.size)}`)
+      setInfo(`${formatUkuranFile(file.size)} ${potong ? 'dipotong dan ' : ''}dikompres menjadi ${formatUkuranFile(hasil.size)}`)
       onChange(hasil)
       setAsliDipakai(true)
       setJendelaPotong(false)
@@ -112,7 +119,9 @@ export default function ImageUpload({ id, label, keterangan, urlAwal, onChange, 
             )}
           </div>
           <p id={`${id}-ket`} className="text-xs text-slate-600">
-            {keterangan || 'JPG, PNG, atau WebP. Foto bisa dipotong, lalu otomatis dikecilkan hingga di bawah 2 MB.'}
+            {keterangan || (bisaDipotong
+              ? 'JPG, PNG, atau WebP. Foto bisa dipotong, lalu otomatis dikecilkan hingga di bawah 2 MB.'
+              : 'JPG, PNG, atau WebP. Foto otomatis dikecilkan hingga di bawah 2 MB.')}
           </p>
           {info && <p className="text-xs text-slate-600">{info}</p>}
           {error && <p className="teks-error" role="alert">{error}</p>}

@@ -144,7 +144,9 @@ CREATE POLICY "log usulan: ikut hak baca usulannya"
 -- Storage: bucket "foto-barang"
 --   - foto barang disimpan di folder  barang/
 --   - foto bukti barang masuk di      bukti/
--- Bucket publik agar foto tampil lewat URL biasa. Tulis hanya admin.
+--   - foto contoh usulan pengadaan di usulan/<id pengguna>/
+-- Bucket publik agar foto tampil lewat URL biasa. Tulis hanya admin, kecuali
+-- foto usulan yang diunggah pengguna ke foldernya sendiri.
 -- Batas 2 MB dan tipe file juga dicek di sisi server.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('foto-barang', 'foto-barang', true, 2097152,
@@ -170,3 +172,27 @@ CREATE POLICY "foto-barang: admin mengganti"
 CREATE POLICY "foto-barang: admin menghapus"
     ON storage.objects FOR DELETE TO authenticated
     USING (bucket_id = 'foto-barang' AND public.is_admin());
+
+-- Database lama: jalankan migrasi_010 dulu (kolom usulan_pengadaan.foto_url).
+CREATE POLICY "foto-barang: pengguna mengunggah foto usulan"
+    ON storage.objects FOR INSERT TO authenticated
+    WITH CHECK (
+        bucket_id = 'foto-barang'
+        AND (storage.foldername(name))[1] = 'usulan'
+        AND (storage.foldername(name))[2] = auth.uid()::TEXT
+        AND public.is_verified_user()
+    );
+
+-- Untuk membersihkan foto bila usulannya gagal dikirim. Foto yang sudah
+-- dipakai usulan tidak bisa dihapus pemiliknya.
+CREATE POLICY "foto-barang: pengguna menghapus foto usulan yang belum dipakai"
+    ON storage.objects FOR DELETE TO authenticated
+    USING (
+        bucket_id = 'foto-barang'
+        AND (storage.foldername(name))[1] = 'usulan'
+        AND (storage.foldername(name))[2] = auth.uid()::TEXT
+        AND NOT EXISTS (
+            SELECT 1 FROM public.usulan_pengadaan u
+            WHERE u.foto_url LIKE '%/foto-barang/' || name
+        )
+    );

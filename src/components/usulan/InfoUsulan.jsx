@@ -8,7 +8,9 @@ export function BarangUsulan({ usulan, besar = false }) {
   const u = usulan
   return (
     <div className="flex items-start gap-3">
-      {u.item_id ? (
+      {u.foto_url ? (
+        <FotoBisaDiperbesar barang={{ nama: u.nama_barang, foto_url: u.foto_url }} className={besar ? 'h-16 w-16' : 'h-12 w-12'} />
+      ) : u.item_id ? (
         <FotoBisaDiperbesar barang={u.barang} className={besar ? 'h-16 w-16' : 'h-12 w-12'} />
       ) : (
         <div className={`flex shrink-0 items-center justify-center rounded-lg bg-primer-50 text-primer-700 ${besar ? 'h-16 w-16' : 'h-12 w-12'}`}>
@@ -28,6 +30,7 @@ export function BarangUsulan({ usulan, besar = false }) {
           )}
           <span className="font-semibold text-slate-900">{formatAngka(u.jumlah)} {u.satuan}</span>
         </div>
+        {u.foto_url && <p className="mt-1 text-xs text-slate-600">Foto contoh barang. Klik foto untuk memperbesar.</p>}
       </div>
     </div>
   )

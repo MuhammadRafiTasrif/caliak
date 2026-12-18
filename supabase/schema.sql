@@ -222,6 +222,8 @@ CREATE TRIGGER profiles_bersihkan_penolakan
     BEFORE UPDATE ON profiles
     FOR EACH ROW EXECUTE FUNCTION bersihkan_penolakan();
 
+REVOKE EXECUTE ON FUNCTION bersihkan_penolakan() FROM PUBLIC, anon, authenticated;
+
 -- Usulan barang yang stoknya habis (item_id terisi) atau belum ada di
 -- katalog (item_id kosong). Diproses admin lewat Pengadaan Barang/Jasa (PBJ),
 -- stok tidak berubah di sini: barang yang sudah dibeli dicatat lewat Barang Masuk.
@@ -241,7 +243,9 @@ CREATE TABLE usulan_pengadaan (
     handled_by    UUID REFERENCES profiles(id) ON DELETE SET NULL,
     ada_pembaruan BOOLEAN NOT NULL DEFAULT false,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Foto contoh dari pengguna (opsional), di foto-barang/usulan/<id pengguna>/.
+    foto_url      TEXT
 );
 
 -- Riwayat status usulan (append-only).
