@@ -35,6 +35,7 @@ Di **SQL Editor**, buka **New query** untuk setiap file, tempel seluruh isinya, 
 - `supabase/migrasi_002_email_pengguna.sql` (Kelola Pengguna)
 - `supabase/migrasi_004_mode_perbaikan.sql` (Mode perbaikan). File ini hanya menambah tabel dan fungsi baru, data yang sudah ada tidak diubah
 - `supabase/migrasi_005_ubah_barang_permintaan.sql` (admin mengubah barang permintaan). Isi tabel yang sudah ada tidak diubah
+- `supabase/migrasi_006_barang_diterima.sql` (status Diterima). Isi tabel yang sudah ada tidak diubah; permintaan yang sudah disetujui tetap Disetujui sampai ditandai diterima
 
 ### 3. Atur login di Supabase
 
@@ -98,7 +99,8 @@ Akun berikutnya diverifikasi admin lewat menu **Kelola Pengguna**.
 2. Pegawai memilih barang di **Katalog**, lalu **Buat Permintaan**. Nomor `REQ-TAHUN-0001` dibuat otomatis.
 3. Admin membuka **Persetujuan**: menyetujui atau menolak dengan alasan. Sebelum menyetujui, admin bisa mengubah jumlah (sampai batas stok) dan mengganti barang yang tidak sesuai. Permintaan awal tetap tercatat, dan pemohon melihat barang penggantinya.
 4. Permintaan yang disetujui dianggap langsung diserahkan: stok berkurang saat itu juga dan tercatat sebagai mutasi keluar. Permintaan yang sudah disetujui tidak bisa ditolak lagi.
-5. Pegawai melihat perubahan status di **Permintaan Saya** (ada angka penanda di menu).
+5. Setelah barangnya diambil, pegawai menekan **Barang sudah saya terima** di **Permintaan Saya**, dan statusnya menjadi **Diterima**. Bila pegawai lupa, admin bisa menandainya dari Persetujuan. Stok tidak berubah di langkah ini.
+6. Pegawai melihat perubahan status di **Permintaan Saya** (ada angka penanda di menu).
 
 ## Mode perbaikan
 

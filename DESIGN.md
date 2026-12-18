@@ -13,7 +13,7 @@ cara ketentuan itu diterapkan, dengan alasan satu baris per keputusan.
   badge cyan, tab aktif cyan tua, tombol utama bergradasi, judul halaman magenta tua.
 - Ada tema gelap.
 - Mobile-first. Tabel di HP berubah menjadi kartu.
-- Badge status: menunggu kuning, disetujui biru, selesai hijau, ditolak merah, dibatalkan abu-abu.
+- Badge status: menunggu kuning, disetujui biru, diterima hijau, ditolak merah, dibatalkan abu-abu. Selesai (hanya data lama) juga hijau, karena artinya sama: barang sudah di tangan pemohon.
 - Logo atau teks "CALIAK" di header dengan tagline "Catatan Logistik Akurat dan Informasi Ketersediaan".
 - Ikon dari lucide-react.
 - Halaman perbaikan memakai animasi.

@@ -276,8 +276,9 @@ $$;
 -- Disetujui berarti barang langsung diserahkan: stok berkurang saat itu
 -- juga dan tercatat sebagai mutasi keluar. Gagal seluruhnya (tidak ada
 -- yang berubah) bila salah satu stok tidak cukup.
--- Status 'dibatalkan' lewat batalkan_permintaan. Status 'selesai' hanya
--- ada pada data lama, dari versi yang masih memisahkan penyerahan.
+-- Status 'dibatalkan' lewat batalkan_permintaan, 'diterima' lewat
+-- tandai_diterima. Status 'selesai' hanya ada pada data lama, dari versi
+-- yang masih memisahkan penyerahan.
 -- Database lama: jalankan migrasi_005 dulu (kolom menggantikan).
 -- Versi dengan 4 parameter dihapus, supaya tidak ada dua fungsi bernama sama.
 DROP FUNCTION IF EXISTS ubah_status_permintaan(UUID, TEXT, TEXT, JSONB);
@@ -418,6 +419,48 @@ $$;
 -- Versi lama memisahkan "disetujui" dan "diserahkan". Sekarang penyerahan
 -- terjadi di ubah_status_permintaan, jadi fungsi lama ini dihapus.
 DROP FUNCTION IF EXISTS selesaikan_permintaan(UUID, TEXT);
+
+-- Pemohon menandai barang sudah diterima. Admin juga boleh, misalnya bila
+-- pemohon lupa; pemohon lalu mendapat badge notifikasi. Hanya dari 'disetujui'.
+-- Database lama: jalankan migrasi_006 dulu (status 'diterima').
+CREATE OR REPLACE FUNCTION tandai_diterima(
+    p_request_id UUID,
+    p_catatan    TEXT DEFAULT NULL
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_status  TEXT;
+    v_pemohon UUID;
+    v_admin   BOOLEAN := is_admin();
+BEGIN
+    SELECT status, requester_id INTO v_status, v_pemohon
+    FROM requests WHERE id = p_request_id
+    FOR UPDATE;
+
+    IF NOT FOUND OR (v_pemohon IS DISTINCT FROM auth.uid() AND NOT v_admin) THEN
+        RAISE EXCEPTION 'Permintaan tidak ditemukan.';
+    END IF;
+    IF v_status <> 'disetujui' THEN
+        RAISE EXCEPTION 'Hanya permintaan berstatus disetujui yang bisa ditandai diterima.';
+    END IF;
+
+    UPDATE requests
+    SET status = 'diterima',
+        ada_pembaruan = ada_pembaruan OR v_pemohon IS DISTINCT FROM auth.uid()
+    WHERE id = p_request_id;
+
+    INSERT INTO request_status_logs (request_id, status, catatan, changed_by)
+    VALUES (p_request_id, 'diterima',
+            COALESCE(NULLIF(trim(p_catatan), ''),
+                     CASE WHEN v_pemohon = auth.uid() THEN 'Barang diterima pemohon'
+                          ELSE 'Ditandai diterima oleh admin' END),
+            auth.uid());
+END;
+$$;
 
 -- Hilangkan badge notifikasi setelah pemohon membuka "Permintaan Saya".
 CREATE OR REPLACE FUNCTION tandai_permintaan_dilihat()
@@ -649,6 +692,7 @@ REVOKE EXECUTE ON FUNCTION
     koreksi_stok(UUID, INTEGER, TEXT),
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
+    tandai_diterima(UUID, TEXT),
     ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
     tandai_permintaan_dilihat()
 FROM PUBLIC, anon;
@@ -662,6 +706,7 @@ GRANT EXECUTE ON FUNCTION
     koreksi_stok(UUID, INTEGER, TEXT),
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
+    tandai_diterima(UUID, TEXT),
     ubah_status_permintaan(UUID, TEXT, TEXT, JSONB, JSONB),
     tandai_permintaan_dilihat()
 TO authenticated;

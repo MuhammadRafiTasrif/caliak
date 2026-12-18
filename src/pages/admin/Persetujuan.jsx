@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { AlertTriangle, ArrowLeftRight, CheckCheck, ClipboardCheck, Undo2, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, CheckCheck, ClipboardCheck, PackageCheck, Undo2, X } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import EmptyState from '../../components/EmptyState'
 import Loading from '../../components/Loading'
@@ -15,13 +15,13 @@ import CariBarang from '../../components/barang/CariBarang'
 import { KodeBarang } from '../../components/barang/TampilanBarang'
 import { usePermintaan } from '../../context/PermintaanContext'
 import { pesanError } from '../../lib/supabaseClient'
-import { ambilDaftarPermintaan, ambilPermintaan, setujuiPermintaan, tolakPermintaan } from '../../services/requestService'
+import { ambilDaftarPermintaan, ambilPermintaan, setujuiPermintaan, tandaiDiterima, tolakPermintaan } from '../../services/requestService'
 import { formatAngka, formatTanggal } from '../../utils/format'
 import useHalaman from '../../utils/useHalaman'
 
 const UKURAN = 20
 // Status 'selesai' hanya ada pada data lama dan tetap tampil di tab Semua.
-const FILTER_STATUS = ['menunggu', 'disetujui', 'ditolak', 'dibatalkan', '']
+const FILTER_STATUS = ['menunggu', 'disetujui', 'diterima', 'ditolak', 'dibatalkan', '']
 
 export default function Persetujuan() {
   const { menunggu, muatUlangBadge } = usePermintaan()
@@ -199,7 +199,8 @@ function TombolBuka({ permintaan, onBuka, penuh = false }) {
   )
 }
 
-// Detail satu permintaan. Aksi hanya tersedia selama statusnya menunggu.
+// Detail satu permintaan. Setujui dan tolak hanya selama menunggu; tandai
+// diterima hanya setelah disetujui.
 function DetailPersetujuan({ id, onTutup, onSelesai }) {
   const [p, setP] = useState(null)
   const [error, setError] = useState('')
@@ -208,7 +209,7 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
   const [pengganti, setPengganti] = useState({})
   const [digantiId, setDigantiId] = useState(null)
   const [catatan, setCatatan] = useState('')
-  const [aksi, setAksi] = useState(null) // 'setujui' | 'tolak'
+  const [aksi, setAksi] = useState(null) // 'setujui' | 'tolak' | 'terima'
   const [alasanTolak, setAlasanTolak] = useState('')
   const [memproses, setMemproses] = useState(false)
 
@@ -235,6 +236,9 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
       } else if (aksi === 'tolak') {
         await tolakPermintaan(p.id, alasanTolak.trim())
         toast.success(`${p.nomor} ditolak.`)
+      } else if (aksi === 'terima') {
+        await tandaiDiterima(p.id)
+        toast.success(`${p.nomor} ditandai sudah diterima.`)
       }
       onSelesai()
     } catch (err) {
@@ -322,6 +326,16 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
                 )}
               </section>
             )}
+
+            {p.status === 'disetujui' && (
+              <section className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-slate-700">Pemohon belum menandai barang diterima.</p>
+                <button type="button" className="btn-sekunder shrink-0" onClick={() => setAksi('terima')}>
+                  <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                  Tandai sudah diterima
+                </button>
+              </section>
+            )}
           </div>
         )}
       </Modal>
@@ -371,6 +385,16 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
               })}
             </ul>
           </ConfirmModal>
+
+          <ConfirmModal
+            terbuka={aksi === 'terima'}
+            judul={`Tandai ${p.nomor} diterima?`}
+            pesan="Pakai ini bila barang sudah diambil tetapi pemohon belum menandainya. Stok tidak berubah, dan pemohon mendapat pemberitahuan."
+            labelKonfirmasi="Ya, sudah diterima"
+            memproses={memproses}
+            onKonfirmasi={jalankan}
+            onBatal={() => setAksi(null)}
+          />
 
           <ConfirmModal
             terbuka={aksi === 'tolak'}

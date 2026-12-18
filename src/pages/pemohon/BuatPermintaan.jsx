@@ -118,7 +118,7 @@ export default function BuatPermintaan() {
     <>
       <PageHeader
         judul="Buat Permintaan"
-        keterangan="Admin memeriksa permintaan Anda. Setelah disetujui, barang bisa diambil dan stok berkurang."
+        keterangan="Admin memeriksa permintaan Anda. Setelah disetujui, barang bisa diambil dan stok berkurang. Tandai diterima di Permintaan Saya setelah barangnya Anda ambil."
       />
 
       {errorSegar && (

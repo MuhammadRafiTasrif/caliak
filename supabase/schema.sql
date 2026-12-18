@@ -53,7 +53,7 @@ CREATE TABLE requests (
     keperluan          TEXT NOT NULL CHECK (length(trim(keperluan)) > 0),
     tanggal_dibutuhkan DATE NOT NULL,
     status             TEXT NOT NULL DEFAULT 'menunggu'
-                       CHECK (status IN ('menunggu', 'disetujui', 'ditolak', 'selesai', 'dibatalkan')),
+                       CHECK (status IN ('menunggu', 'disetujui', 'diterima', 'ditolak', 'selesai', 'dibatalkan')),
     catatan_admin      TEXT,
     handled_by         UUID REFERENCES profiles(id) ON DELETE SET NULL,
     ada_pembaruan      BOOLEAN NOT NULL DEFAULT false,

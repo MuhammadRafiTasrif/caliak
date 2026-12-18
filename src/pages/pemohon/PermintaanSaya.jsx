@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { AlertTriangle, ClipboardList, Loader2, PlusCircle } from 'lucide-react'
+import { AlertTriangle, ClipboardList, Loader2, PackageCheck, PlusCircle } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import EmptyState from '../../components/EmptyState'
 import Loading from '../../components/Loading'
@@ -13,7 +13,7 @@ import { KepalaPermintaan, RincianBarang, ringkasBarang } from '../../components
 import { useAuth } from '../../context/AuthContext'
 import { usePermintaan } from '../../context/PermintaanContext'
 import { pesanError } from '../../lib/supabaseClient'
-import { ambilPermintaanSaya, batalkanPermintaan, tandaiPermintaanDilihat } from '../../services/requestService'
+import { ambilPermintaanSaya, batalkanPermintaan, tandaiDiterima, tandaiPermintaanDilihat } from '../../services/requestService'
 import { formatTanggal } from '../../utils/format'
 
 const UKURAN = 20
@@ -32,6 +32,8 @@ export default function PermintaanSaya() {
   const [batal, setBatal] = useState(null)
   const [alasanBatal, setAlasanBatal] = useState('')
   const [membatalkan, setMembatalkan] = useState(false)
+  const [terima, setTerima] = useState(null)
+  const [menerima, setMenerima] = useState(false)
 
   const muat = useCallback(
     async (nomorHalaman = 1) => {
@@ -80,6 +82,21 @@ export default function PermintaanSaya() {
     }
   }
 
+  async function simpanTerima() {
+    setMenerima(true)
+    try {
+      await tandaiDiterima(terima.id)
+      toast.success(`${terima.nomor} ditandai sudah diterima.`)
+      setTerima(null)
+      setDetail(null)
+      muat(1)
+    } catch (err) {
+      toast.error(pesanError(err))
+    } finally {
+      setMenerima(false)
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -124,6 +141,9 @@ export default function PermintaanSaya() {
                   <p className="mt-1 text-xs text-slate-600">
                     Diajukan {formatTanggal(p.created_at)}, dibutuhkan {formatTanggal(p.tanggal_dibutuhkan)}
                   </p>
+                  {p.status === 'disetujui' && (
+                    <p className="mt-2 text-sm font-medium text-primer-700">Sudah diambil? Buka untuk menandai barang diterima.</p>
+                  )}
                 </button>
               </li>
             ))}
@@ -151,6 +171,17 @@ export default function PermintaanSaya() {
               <h3 className="mb-3 text-sm font-semibold text-slate-900">Riwayat status</h3>
               <RiwayatStatus requestId={detail.id} pemohonId={detail.requester_id} />
             </section>
+            {detail.status === 'disetujui' && (
+              <div className="space-y-3 border-t border-slate-100 pt-4">
+                <p className="text-sm text-slate-700">
+                  Setelah barangnya Anda ambil, tandai diterima supaya admin tahu barang sudah sampai.
+                </p>
+                <button type="button" className="btn-primer w-full sm:w-auto" onClick={() => setTerima(detail)}>
+                  <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                  Barang sudah saya terima
+                </button>
+              </div>
+            )}
             {detail.status === 'menunggu' && (
               <div className="border-t border-slate-100 pt-4">
                 <button type="button" className="btn-sekunder w-full sm:w-auto" onClick={() => setBatal(detail)}>
@@ -161,6 +192,16 @@ export default function PermintaanSaya() {
           </div>
         )}
       </Modal>
+
+      <ConfirmModal
+        terbuka={Boolean(terima)}
+        judul={`Tandai ${terima?.nomor ?? ''} diterima?`}
+        pesan="Pastikan semua barang yang disetujui sudah Anda terima. Status ini tidak bisa dikembalikan."
+        labelKonfirmasi="Ya, sudah diterima"
+        memproses={menerima}
+        onKonfirmasi={simpanTerima}
+        onBatal={() => setTerima(null)}
+      />
 
       <ConfirmModal
         terbuka={Boolean(batal)}

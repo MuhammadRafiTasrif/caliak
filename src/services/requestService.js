@@ -45,6 +45,12 @@ export async function setujuiPermintaan(id, { jumlah, pengganti, catatan }) {
   if (error) throw error
 }
 
+// Dipanggil pemohon, atau admin atas nama pemohon. Hanya dari status disetujui.
+export async function tandaiDiterima(id) {
+  const { error } = await supabase.rpc('tandai_diterima', { p_request_id: id })
+  if (error) throw error
+}
+
 export async function tolakPermintaan(id, alasan) {
   const { error } = await supabase.rpc('ubah_status_permintaan', {
     p_request_id: id,
