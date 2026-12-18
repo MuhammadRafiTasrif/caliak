@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { halamanAwal, useAuth } from '../context/AuthContext'
 import { pesanError } from '../lib/supabaseClient'
 import AuthShell from '../components/AuthShell'
+import { TANDA_TAWARAN } from '../components/TawaranNotifikasi'
 import Loading from '../components/Loading'
 
 export default function Login() {
@@ -25,6 +26,8 @@ export default function Login() {
     e.preventDefault()
     setError('')
     setMengirim(true)
+    // Setelah masuk, Layout menawarkan untuk mengizinkan notifikasi.
+    sessionStorage.setItem(TANDA_TAWARAN, '1')
     try {
       await login(email.trim(), password)
       // Pengalihan terjadi otomatis lewat pengecekan `user` di atas.

@@ -237,6 +237,9 @@ function Notifikasi() {
           <p className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
             <Bell className="h-4 w-4" aria-hidden="true" /> Notifikasi aktif di perangkat ini.
           </p>
+          <p className="text-sm text-slate-600">
+            Bila Chrome menandai notifikasi CALIAK sebagai spam, tekan <strong>Lihat</strong> supaya notifikasi berikutnya tetap muncul.
+          </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <button type="button" className="btn-sekunder" onClick={kirimUji} disabled={proses}>
               {proses ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}

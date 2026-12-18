@@ -24,6 +24,7 @@ import { usePerbaikan } from '../context/PerbaikanContext'
 import { usePermintaan } from '../context/PermintaanContext'
 import Brand from './Brand'
 import { KonfirmasiPerbaikan, PitaPerbaikan } from './ModePerbaikan'
+import TawaranNotifikasi from './TawaranNotifikasi'
 import TombolTema from './TombolTema'
 
 const MENU_ADMIN = [
@@ -78,7 +79,12 @@ function useKeluar() {
 
 export default function Layout() {
   const { isAdmin } = useAuth()
-  return isAdmin ? <LayoutAdmin /> : <LayoutPemohon />
+  return (
+    <>
+      {isAdmin ? <LayoutAdmin /> : <LayoutPemohon />}
+      <TawaranNotifikasi />
+    </>
+  )
 }
 
 // Admin: sidebar tetap di desktop, laci yang dibuka lewat tombol Menu di HP.
