@@ -1,5 +1,5 @@
 import StatusBadge from '../StatusBadge'
-import { KodeBarang } from '../barang/TampilanBarang'
+import { FotoBisaDiperbesar, KodeBarang } from '../barang/TampilanBarang'
 import { formatAngka, formatTanggal, formatWaktu } from '../../utils/format'
 
 // Baris yang diganti admin dipasangkan dengan barang penggantinya.
@@ -8,9 +8,14 @@ function pasangkanPengganti(rincian) {
   return rincian.filter((r) => !r.menggantikan).map((r) => ({ ...r, pengganti: pengganti.get(r.id) }))
 }
 
+// Barang yang akhirnya dipakai tiap baris: pengganti bila ada.
+export function barangPermintaan(rincian) {
+  return pasangkanPengganti(rincian).map((r) => (r.pengganti ?? r).barang)
+}
+
 // "Ballpoint Pilot, Map Gobi, dan 2 barang lain"
 export function ringkasBarang(rincian) {
-  const nama = pasangkanPengganti(rincian).map((r) => (r.pengganti ?? r).barang?.nama ?? 'Barang nonaktif')
+  const nama = barangPermintaan(rincian).map((b) => b?.nama ?? 'Barang nonaktif')
   if (nama.length <= 2) return nama.join(', ')
   return `${nama.slice(0, 2).join(', ')}, dan ${nama.length - 2} barang lain`
 }
@@ -85,12 +90,15 @@ export function RincianBarang({ rincian }) {
 
 function BarisBarang({ barang, children }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-      <div className="min-w-0">
-        <p className="font-medium text-slate-900">{barang?.nama ?? 'Barang sudah dinonaktifkan'}</p>
-        {barang && <KodeBarang kode={barang.kode_unik} />}
+    <div className="flex items-start gap-3">
+      <FotoBisaDiperbesar barang={barang} className="h-14 w-14" />
+      <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <p className="font-medium text-slate-900">{barang?.nama ?? 'Barang sudah dinonaktifkan'}</p>
+          {barang && <KodeBarang kode={barang.kode_unik} />}
+        </div>
+        <div className="text-right tabular-nums">{children}</div>
       </div>
-      <div className="text-right tabular-nums">{children}</div>
     </div>
   )
 }

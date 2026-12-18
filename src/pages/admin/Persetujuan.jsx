@@ -10,9 +10,9 @@ import ConfirmModal from '../../components/ConfirmModal'
 import Penomoran from '../../components/Penomoran'
 import StatusBadge, { LABEL_STATUS } from '../../components/StatusBadge'
 import RiwayatStatus from '../../components/permintaan/RiwayatStatus'
-import { KepalaPermintaan, RincianBarang, ringkasBarang } from '../../components/permintaan/InfoPermintaan'
+import { KepalaPermintaan, RincianBarang, barangPermintaan, ringkasBarang } from '../../components/permintaan/InfoPermintaan'
 import CariBarang from '../../components/barang/CariBarang'
-import { KodeBarang } from '../../components/barang/TampilanBarang'
+import { DeretFoto, FotoBisaDiperbesar, KodeBarang } from '../../components/barang/TampilanBarang'
 import { usePermintaan } from '../../context/PermintaanContext'
 import { pesanError } from '../../lib/supabaseClient'
 import { ambilDaftarPermintaan, ambilPermintaan, setujuiPermintaan, tandaiDiterima, tolakPermintaan } from '../../services/requestService'
@@ -147,7 +147,10 @@ export default function Persetujuan() {
                       <p className="font-medium text-slate-900">{p.pemohon?.nama}</p>
                       <p className="text-xs text-slate-600">{p.pemohon?.unit_kerja}</p>
                     </td>
-                    <td className="max-w-xs px-4 py-3 text-slate-700">{ringkasBarang(p.rincian)}</td>
+                    <td className="max-w-xs px-4 py-3 text-slate-700">
+                      <DeretFoto daftar={barangPermintaan(p.rincian)} />
+                      <p className="mt-1.5">{ringkasBarang(p.rincian)}</p>
+                    </td>
                     <td className="px-4 py-3 text-slate-700">{formatTanggal(p.tanggal_dibutuhkan)}</td>
                     <td className="px-4 py-3 text-right">
                       <TombolBuka permintaan={p} onBuka={() => setDibukaId(p.id)} />
@@ -169,7 +172,8 @@ export default function Persetujuan() {
                 <p className="mt-2 text-sm font-medium text-slate-900">
                   {p.pemohon?.nama} <span className="font-normal text-slate-600">{p.pemohon?.unit_kerja}</span>
                 </p>
-                <p className="mt-1 text-sm text-slate-700">{ringkasBarang(p.rincian)}</p>
+                <div className="mt-2"><DeretFoto daftar={barangPermintaan(p.rincian)} /></div>
+                <p className="mt-1.5 text-sm text-slate-700">{ringkasBarang(p.rincian)}</p>
                 <p className="mt-1 text-xs text-slate-600">
                   Diajukan {formatTanggal(p.created_at)}, dibutuhkan {formatTanggal(p.tanggal_dibutuhkan)}
                 </p>
@@ -422,31 +426,37 @@ function BarisPeriksa({ baris, pengganti, jumlah, galat, onJumlah, onGanti, onBa
   const stok = barang?.stok ?? 0
   return (
     <li className="grid gap-3 px-4 py-3 text-sm sm:grid-cols-[1fr_auto]">
-      <div className="min-w-0">
-        <p className="font-medium text-slate-900">{barang?.nama ?? 'Barang sudah dinonaktifkan'}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-slate-600">
-          {barang && <KodeBarang kode={barang.kode_unik} />}
-          {!pengganti && <span>Diminta {formatAngka(baris.jumlah_diminta)}</span>}
-          <span className={stok < baris.jumlah_diminta ? 'font-medium text-amber-900 dark:text-amber-200' : ''}>
-            Stok {formatAngka(stok)} {barang?.satuan}
-          </span>
-        </div>
-        {pengganti && (
-          <p className="mt-1 text-slate-600">
-            Menggantikan {baris.barang?.nama ?? 'barang nonaktif'}, diminta {formatAngka(baris.jumlah_diminta)} {baris.barang?.satuan}
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap gap-2">
-          <button type="button" className="btn-sekunder" onClick={onGanti}>
-            <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-            {pengganti ? 'Pilih barang lain' : 'Ganti barang'}
-          </button>
+      <div className="flex min-w-0 items-start gap-3">
+        <FotoBisaDiperbesar key={barang?.kode_unik} barang={barang} className="h-20 w-20" />
+        <div className="min-w-0">
+          <p className="font-medium text-slate-900">{barang?.nama ?? 'Barang sudah dinonaktifkan'}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-slate-600">
+            {barang && <KodeBarang kode={barang.kode_unik} />}
+            {!pengganti && <span>Diminta {formatAngka(baris.jumlah_diminta)}</span>}
+            <span className={stok < baris.jumlah_diminta ? 'font-medium text-amber-900 dark:text-amber-200' : ''}>
+              Stok {formatAngka(stok)} {barang?.satuan}
+            </span>
+          </div>
           {pengganti && (
-            <button type="button" className="btn-sekunder" onClick={onBatalGanti}>
-              <Undo2 className="h-4 w-4" aria-hidden="true" />
-              Kembalikan
-            </button>
+            <div className="mt-2 flex items-center gap-2 text-slate-600">
+              <FotoBisaDiperbesar barang={baris.barang} className="h-11 w-11" />
+              <p>
+                Menggantikan {baris.barang?.nama ?? 'barang nonaktif'}, diminta {formatAngka(baris.jumlah_diminta)} {baris.barang?.satuan}
+              </p>
+            </div>
           )}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="btn-sekunder" onClick={onGanti}>
+              <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+              {pengganti ? 'Pilih barang lain' : 'Ganti barang'}
+            </button>
+            {pengganti && (
+              <button type="button" className="btn-sekunder" onClick={onBatalGanti}>
+                <Undo2 className="h-4 w-4" aria-hidden="true" />
+                Kembalikan
+              </button>
+            )}
+          </div>
         </div>
       </div>
       <div className="sm:w-40">

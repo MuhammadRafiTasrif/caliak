@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Package } from 'lucide-react'
+import Modal from '../Modal'
 import { formatAngka } from '../../utils/format'
 
 // Potongan tampilan barang yang dipakai di beberapa halaman.
@@ -22,6 +23,36 @@ export function FotoBarang({ url, nama, className = 'h-12 w-12', utuh = false })
       onError={() => setGagal(true)}
       className={`shrink-0 rounded-lg bg-slate-100 ${utuh ? 'object-contain' : 'object-cover'} ${className}`}
     />
+  )
+}
+
+// Foto yang bisa diklik untuk dilihat besar. Tanpa foto, hanya ikon biasa.
+export function FotoBisaDiperbesar({ barang, className = 'h-16 w-16' }) {
+  const [buka, setBuka] = useState(false)
+  if (!barang?.foto_url) return <FotoBarang nama={barang?.nama} className={className} />
+  return (
+    <>
+      <button type="button" onClick={() => setBuka(true)} aria-label={`Perbesar foto ${barang.nama}`}
+        className="shrink-0 rounded-lg ring-primer-600 transition-shadow hover:ring-2">
+        <FotoBarang url={barang.foto_url} nama={barang.nama} className={className} />
+      </button>
+      <Modal terbuka={buka} onTutup={() => setBuka(false)} judul={barang.nama} lebar="max-w-xl">
+        <FotoBarang url={barang.foto_url} nama={barang.nama} utuh className="aspect-square w-full" />
+      </Modal>
+    </>
+  )
+}
+
+// Foto kecil berjajar untuk daftar, paling banyak `maks`, sisanya ditulis +n.
+export function DeretFoto({ daftar, maks = 3 }) {
+  const lebih = daftar.length - maks
+  return (
+    <div className="flex items-center gap-1.5" aria-hidden="true">
+      {daftar.slice(0, maks).map((b, i) => (
+        <FotoBarang key={b?.kode_unik ?? i} url={b?.foto_url} nama={b?.nama} className="h-10 w-10" />
+      ))}
+      {lebih > 0 && <span className="text-xs font-medium text-slate-600">+{lebih}</span>}
+    </div>
   )
 }
 

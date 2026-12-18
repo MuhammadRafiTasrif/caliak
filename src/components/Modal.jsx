@@ -27,6 +27,10 @@ export default function Modal({ terbuka, onTutup, judul, keterangan, children, l
       aria-describedby={keterangan ? idKet : undefined}
       onCancel={(e) => {
         e.preventDefault()
+        // React meneruskan event ini ke Modal induk bila dialog ini ada di
+        // dalamnya (misalnya foto besar di detail permintaan). Escape hanya
+        // boleh menutup dialog paling atas.
+        e.stopPropagation()
         tutup()
       }}
       onClick={(e) => tutupDiLuar && e.target === ref.current && tutup()}
