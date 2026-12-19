@@ -104,3 +104,11 @@ export async function hitungBelumVerifikasi() {
   if (error) throw error
   return count ?? 0
 }
+
+// Id akun superadmin, untuk label di Kelola Pengguna. Kosong bila
+// migrasi_016 belum dijalankan, supaya halaman tetap terbuka.
+export async function ambilIdSuperAdmin() {
+  const { data, error } = await supabase.rpc('daftar_super_admin')
+  if (error) return new Set()
+  return new Set(data ?? [])
+}

@@ -75,6 +75,21 @@ AS $$
     SELECT is_admin() AND EXISTS (SELECT 1 FROM super_admin WHERE user_id = auth.uid());
 $$;
 
+-- Id superadmin, untuk label "Superadmin" di Kelola Pengguna. Hanya admin
+-- yang mendapat isinya; selain admin mendapat daftar kosong.
+-- Database lama: jalankan migrasi_016 dulu.
+CREATE OR REPLACE FUNCTION daftar_super_admin()
+RETURNS SETOF UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT s.user_id FROM super_admin s
+    JOIN profiles p ON p.id = s.user_id AND p.role = 'admin' AND p.is_verified
+    WHERE is_admin();
+$$;
+
 -- Barang masuk: stok bertambah dan tercatat sebagai mutasi 'masuk'.
 -- Juga dipakai untuk mencatat stok awal barang baru.
 CREATE OR REPLACE FUNCTION tambah_barang_masuk(
@@ -1322,7 +1337,7 @@ REVOKE EXECUTE ON FUNCTION
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
     tandai_diterima(UUID, TEXT),
-    hapus_permintaan_disetujui(UUID, TEXT), is_super_admin(),
+    hapus_permintaan_disetujui(UUID, TEXT), is_super_admin(), daftar_super_admin(),
     ubah_profil_saya(TEXT, TEXT),
     buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT),
     batalkan_usulan(UUID, TEXT),
@@ -1343,7 +1358,7 @@ GRANT EXECUTE ON FUNCTION
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
     tandai_diterima(UUID, TEXT),
-    hapus_permintaan_disetujui(UUID, TEXT), is_super_admin(),
+    hapus_permintaan_disetujui(UUID, TEXT), is_super_admin(), daftar_super_admin(),
     ubah_profil_saya(TEXT, TEXT),
     buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT),
     batalkan_usulan(UUID, TEXT),

@@ -11,7 +11,7 @@ import FormAkun from '../../components/pengguna/FormAkun'
 import { useAuth } from '../../context/AuthContext'
 import { usePermintaan } from '../../context/PermintaanContext'
 import { pesanError } from '../../lib/supabaseClient'
-import { ambilDaftarPengguna, pulihkanPendaftaran, tolakPendaftaran, ubahPengguna } from '../../services/userService'
+import { ambilDaftarPengguna, ambilIdSuperAdmin, pulihkanPendaftaran, tolakPendaftaran, ubahPengguna } from '../../services/userService'
 import { formatAngka, formatTanggal } from '../../utils/format'
 import useTunda from '../../utils/useTunda'
 import useHalaman from '../../utils/useHalaman'
@@ -90,6 +90,11 @@ export default function KelolaPengguna() {
   const [memproses, setMemproses] = useState(false)
   const [diubah, setDiubah] = useState(null)
   const [formSibuk, setFormSibuk] = useState(false)
+  const [superAdmin, setSuperAdmin] = useState(() => new Set())
+
+  useEffect(() => {
+    ambilIdSuperAdmin().then(setSuperAdmin)
+  }, [])
 
   const muat = useCallback(async () => {
     setMemuat(true)
@@ -188,6 +193,10 @@ export default function KelolaPengguna() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-slate-900">{p.nama}</p>
                     {p.role === 'admin' && <span className="rounded bg-primer-100 px-1.5 py-0.5 text-xs font-medium text-primer-800">Admin</span>}
+                    {superAdmin.has(p.id) && (
+                      <span className="rounded border border-primer-600 px-1.5 py-0.5 text-xs font-semibold text-primer-800"
+                        title="Boleh menghapus permintaan yang sudah disetujui">Superadmin</span>
+                    )}
                     {p.ditolak_pada ? (
                       <span className="rounded bg-red-100 dark:bg-red-900/50 px-1.5 py-0.5 text-xs font-medium text-red-900 dark:text-red-200">Ditolak</span>
                     ) : !p.is_verified && (
