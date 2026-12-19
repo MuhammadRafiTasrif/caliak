@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabaseClient'
 
 const BUCKET = 'foto-barang'
 const KOLOM_BARANG =
-  'id, kode_unik, kode_bmn, nup, nama, category_id, satuan, stok, stok_minimum, lokasi, deskripsi, foto_url, is_active, updated_at, kategori:categories(id, nama)'
+  'id, kode_unik, kode_bmn, nup, nama, category_id, satuan, stok, stok_diajukan, stok_bisa_diminta, stok_minimum, lokasi, deskripsi, foto_url, is_active, updated_at, kategori:categories(id, nama)'
 
 export async function ambilKategori() {
   const { data, error } = await supabase.from('categories').select('id, nama').order('nama')
@@ -20,11 +20,15 @@ export async function tambahKategori(nama) {
 }
 
 // status: 'aktif' | 'nonaktif' | 'semua'
-function saringBarang(query, { cari = '', kategoriId = '', status = 'aktif', hanyaTersedia = false }) {
+// hanyaTersedia: stok gudang lebih dari 0. Barang yang seluruh stoknya sudah
+// diajukan tetap ikut, supaya pemohon melihat alasan barang itu belum bisa diminta.
+// hanyaBisaDiminta: masih ada stok yang belum diajukan permintaan lain.
+function saringBarang(query, { cari = '', kategoriId = '', status = 'aktif', hanyaTersedia = false, hanyaBisaDiminta = false }) {
   if (status === 'aktif') query = query.eq('is_active', true)
   if (status === 'nonaktif') query = query.eq('is_active', false)
   if (kategoriId) query = query.eq('category_id', kategoriId)
   if (hanyaTersedia) query = query.gt('stok', 0)
+  if (hanyaBisaDiminta) query = query.gt('stok_bisa_diminta', 0)
 
   // Koma dan tanda kurung punya arti khusus di filter or() Supabase, jadi dibuang.
   const kata = cari.replace(/[,()%]/g, ' ').trim()

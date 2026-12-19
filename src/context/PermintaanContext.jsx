@@ -38,7 +38,8 @@ function PenyediaPermintaan({ kunci, children }) {
   const { user, isAdmin } = useAuth()
   const lokasi = useLocation()
 
-  // Isi keranjang: [{ id, nama, kode_unik, satuan, stok, foto_url, jumlah }]
+  // Isi keranjang: [{ id, nama, kode_unik, satuan, stok, bisa, foto_url, jumlah }]
+  // bisa: jumlah yang masih bisa diminta (stok dikurangi yang sudah diajukan).
   const [keranjang, setKeranjang] = useState(() => bacaKeranjang(kunci))
   const [pembaruan, setPembaruan] = useState(0)
   const [menunggu, setMenunggu] = useState(0)
@@ -76,9 +77,10 @@ function PenyediaPermintaan({ kunci, children }) {
   function tambahKeKeranjang(barang, jumlah = 1) {
     setKeranjang((isi) => {
       const ada = isi.find((b) => b.id === barang.id)
-      if (ada) return isi.map((b) => (b.id === barang.id ? { ...b, jumlah: Math.min(b.jumlah + jumlah, barang.stok) } : b))
+      const bisa = barang.stok_bisa_diminta ?? barang.stok
+      if (ada) return isi.map((b) => (b.id === barang.id ? { ...b, bisa, jumlah: Math.min(b.jumlah + jumlah, bisa) } : b))
       const { id, nama, kode_unik, satuan, stok, foto_url } = barang
-      return [...isi, { id, nama, kode_unik, satuan, stok, foto_url, jumlah: Math.min(jumlah, stok) }]
+      return [...isi, { id, nama, kode_unik, satuan, stok, bisa, foto_url, jumlah: Math.min(jumlah, bisa) }]
     })
   }
 

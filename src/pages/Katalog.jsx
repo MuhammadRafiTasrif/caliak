@@ -7,6 +7,7 @@ import EmptyState from '../components/EmptyState'
 import Loading from '../components/Loading'
 import ItemCard from '../components/ItemCard'
 import DetailBarang from '../components/barang/DetailBarang'
+import { bisaDiminta } from '../components/barang/TampilanBarang'
 import FormUsulan from '../components/usulan/FormUsulan'
 import Penomoran from '../components/Penomoran'
 import { useAuth } from '../context/AuthContext'
@@ -186,6 +187,16 @@ function PilihBarang({ barang, onUsulkan }) {
     )
   }
 
+  // Stok masih ada di gudang, tetapi seluruhnya sudah diajukan orang lain.
+  const bisa = bisaDiminta(barang)
+  if (bisa === 0 && !dipilih) {
+    return (
+      <p className="flex min-h-11 items-center rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        Belum bisa diminta: seluruh stok sudah diajukan dan menunggu persetujuan admin.
+      </p>
+    )
+  }
+
   if (!dipilih) {
     return (
       <button type="button" className="btn-sekunder w-full" onClick={() => tambahKeKeranjang(barang)}>
@@ -207,7 +218,7 @@ function PilihBarang({ barang, onUsulkan }) {
         <span className="min-w-[3rem] text-center text-sm font-semibold tabular-nums" aria-live="polite">
           {dipilih.jumlah} {barang.satuan}
         </span>
-        <button type="button" className="btn-sekunder h-11 w-11 px-0" disabled={dipilih.jumlah >= barang.stok}
+        <button type="button" className="btn-sekunder h-11 w-11 px-0" disabled={dipilih.jumlah >= bisa}
           onClick={() => ubahJumlah(barang.id, dipilih.jumlah + 1)} aria-label="Tambah satu">
           <Plus className="h-4 w-4" />
         </button>

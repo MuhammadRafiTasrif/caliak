@@ -22,13 +22,14 @@ ALTER TABLE usulan_status_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE usulan_counters    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pengaturan_notifikasi ENABLE ROW LEVEL SECURITY;
+ALTER TABLE super_admin ENABLE ROW LEVEL SECURITY;
 
 -- Hak dasar tabel. Supabase memberi semua hak ke anon dan authenticated
 -- secara bawaan, jadi dicabut dulu lalu diberikan seperlunya.
 REVOKE ALL ON profiles, categories, items, requests, request_items,
               request_status_logs, stock_movements, request_counters,
               mode_perbaikan, usulan_pengadaan, usulan_status_logs, usulan_counters,
-              push_subscriptions, pengaturan_notifikasi
+              push_subscriptions, pengaturan_notifikasi, super_admin
 FROM anon, authenticated;
 
 GRANT SELECT ON profiles, categories, items, requests, request_items,
@@ -141,8 +142,8 @@ CREATE POLICY "log usulan: ikut hak baca usulannya"
           AND (u.requester_id = auth.uid() OR is_admin())
     ));
 
--- request_counters, usulan_counters, mode_perbaikan, push_subscriptions, dan
--- pengaturan_notifikasi
+-- request_counters, usulan_counters, mode_perbaikan, push_subscriptions,
+-- pengaturan_notifikasi, dan super_admin
 -- tidak punya policy:
 -- hanya bisa diakses lewat fungsi.
 

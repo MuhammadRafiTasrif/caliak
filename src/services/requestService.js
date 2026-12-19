@@ -9,7 +9,7 @@ const KOLOM_PERMINTAAN = `
   id, nomor, requester_id, keperluan, tanggal_dibutuhkan, status, catatan_admin, ada_pembaruan, created_at, updated_at,
   pemohon:profiles!requests_requester_id_fkey(nama, nip, unit_kerja),
   rincian:request_items(*,
-    barang:items(nama, kode_unik, satuan, stok, foto_url))
+    barang:items(nama, kode_unik, satuan, stok, stok_diajukan, foto_url))
 `
 
 // Pembuatan dan perubahan status lewat fungsi database (supabase/functions.sql).
@@ -49,6 +49,21 @@ export async function setujuiPermintaan(id, { jumlah, pengganti, catatan }) {
 // Dipanggil pemohon, atau admin atas nama pemohon. Hanya dari status disetujui.
 export async function tandaiDiterima(id) {
   const { error } = await supabase.rpc('tandai_diterima', { p_request_id: id })
+  if (error) throw error
+}
+
+// Hanya superadmin yang boleh menghapus permintaan yang sudah disetujui.
+// Bernilai false juga bila migrasi_015 belum dijalankan.
+export async function cekSuperAdmin() {
+  const { data, error } = await supabase.rpc('is_super_admin')
+  if (error) return false
+  return data === true
+}
+
+// Superadmin menghapus permintaan yang sudah disetujui atau diterima. Stok barang
+// yang disetujui kembali, dan statusnya menjadi dibatalkan dengan alasan ini.
+export async function hapusPermintaanDisetujui(id, alasan) {
+  const { error } = await supabase.rpc('hapus_permintaan_disetujui', { p_request_id: id, p_alasan: alasan })
   if (error) throw error
 }
 

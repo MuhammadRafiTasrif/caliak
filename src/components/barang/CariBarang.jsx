@@ -24,7 +24,7 @@ export default function CariBarang({ labelId, error, hanyaTersedia = false, kecu
     let batal = false
     setMemuat(true)
     setGagal('')
-    ambilBarang({ cari: cariTertunda, status: 'aktif', hanyaTersedia, batas: 8 + kecuali.length })
+    ambilBarang({ cari: cariTertunda, status: 'aktif', hanyaBisaDiminta: hanyaTersedia, batas: 8 + kecuali.length })
       .then((data) => !batal && setHasil(data))
       .catch((err) => !batal && setGagal(pesanError(err)))
       .finally(() => !batal && setMemuat(false))
@@ -74,7 +74,9 @@ export default function CariBarang({ labelId, error, hanyaTersedia = false, kecu
                       <span className="block font-medium text-slate-900">{b.nama}</span>
                       <KodeBarang kode={b.kode_unik} />
                     </span>
-                    <span className="shrink-0 text-sm text-slate-600">{formatAngka(b.stok)} {b.satuan}</span>
+                    <span className="shrink-0 text-sm text-slate-600">
+                      {hanyaTersedia ? `Bisa ${formatAngka(b.stok_bisa_diminta ?? b.stok)}` : formatAngka(b.stok)} {b.satuan}
+                    </span>
                   </button>
                 </li>
               ))}

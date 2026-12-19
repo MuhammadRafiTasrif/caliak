@@ -68,6 +68,12 @@ export function KodeBarang({ kode }) {
   )
 }
 
+// Jumlah yang masih bisa diminta: stok gudang dikurangi yang sudah diajukan
+// di permintaan lain yang menunggu persetujuan.
+export function bisaDiminta(barang) {
+  return barang.stok_bisa_diminta ?? barang.stok
+}
+
 export function kondisiStok(barang) {
   if (barang.stok === 0) return 'habis'
   if (barang.stok_minimum > 0 && barang.stok <= barang.stok_minimum) return 'menipis'
@@ -87,6 +93,11 @@ export function StokBarang({ barang }) {
       {kondisi === 'menipis' && (
         <span className="rounded bg-amber-50 dark:bg-amber-950/40 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">
           Menipis (min. {formatAngka(barang.stok_minimum)})
+        </span>
+      )}
+      {barang.stok > 0 && barang.stok_diajukan > 0 && (
+        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-700">
+          {formatAngka(Math.min(barang.stok_diajukan, barang.stok))} sedang diajukan
         </span>
       )}
     </span>

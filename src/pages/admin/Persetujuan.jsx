@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { AlertTriangle, ArrowLeftRight, CheckCheck, ClipboardCheck, PackageCheck, Undo2, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeftRight, CheckCheck, ClipboardCheck, PackageCheck, Trash2, Undo2, X } from 'lucide-react'
 import PageHeader from '../../components/PageHeader'
 import EmptyState from '../../components/EmptyState'
 import Loading from '../../components/Loading'
@@ -15,7 +15,7 @@ import CariBarang from '../../components/barang/CariBarang'
 import { DeretFoto, FotoBisaDiperbesar, KodeBarang } from '../../components/barang/TampilanBarang'
 import { usePermintaan } from '../../context/PermintaanContext'
 import { pesanError } from '../../lib/supabaseClient'
-import { ambilDaftarPermintaan, ambilPermintaan, hitungPerStatus, setujuiPermintaan, tandaiDiterima, tolakPermintaan } from '../../services/requestService'
+import { ambilDaftarPermintaan, ambilPermintaan, cekSuperAdmin, hapusPermintaanDisetujui, hitungPerStatus, setujuiPermintaan, tandaiDiterima, tolakPermintaan } from '../../services/requestService'
 import { formatAngka, formatTanggal } from '../../utils/format'
 import useHalaman from '../../utils/useHalaman'
 
@@ -40,6 +40,11 @@ export default function Persetujuan() {
   const [error, setError] = useState('')
   const [dibukaId, setDibukaId] = useState(null)
   const [jumlahStatus, setJumlahStatus] = useState({})
+  // Tombol hapus permintaan yang sudah disetujui hanya untuk superadmin.
+  const [superAdmin, setSuperAdmin] = useState(false)
+  useEffect(() => {
+    cekSuperAdmin().then(setSuperAdmin)
+  }, [])
 
   const muat = useCallback(async () => {
     setMemuat(true)
@@ -213,7 +218,7 @@ export default function Persetujuan() {
         </>
       )}
 
-      {dibukaId && <DetailPersetujuan id={dibukaId} onTutup={() => setDibukaId(null)} onSelesai={setelahAksi} />}
+      {dibukaId && <DetailPersetujuan id={dibukaId} superAdmin={superAdmin} onTutup={() => setDibukaId(null)} onSelesai={setelahAksi} />}
     </>
   )
 }
@@ -229,7 +234,7 @@ function TombolBuka({ permintaan, onBuka, penuh = false }) {
 
 // Detail satu permintaan. Setujui dan tolak hanya selama menunggu; tandai
 // diterima hanya setelah disetujui.
-function DetailPersetujuan({ id, onTutup, onSelesai }) {
+function DetailPersetujuan({ id, superAdmin, onTutup, onSelesai }) {
   const [p, setP] = useState(null)
   const [error, setError] = useState('')
   // jumlah dan pengganti memakai kunci item_id yang diminta pemohon.
@@ -237,16 +242,17 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
   const [pengganti, setPengganti] = useState({})
   const [digantiId, setDigantiId] = useState(null)
   const [catatan, setCatatan] = useState('')
-  const [aksi, setAksi] = useState(null) // 'setujui' | 'tolak' | 'terima'
+  const [aksi, setAksi] = useState(null) // 'setujui' | 'tolak' | 'terima' | 'hapus'
   const [alasanTolak, setAlasanTolak] = useState('')
+  const [alasanHapus, setAlasanHapus] = useState('')
   const [memproses, setMemproses] = useState(false)
 
   useEffect(() => {
     ambilPermintaan(id)
       .then((data) => {
         setP(data)
-        // Usulan awal: sebanyak yang diminta, tetapi tidak melebihi stok.
-        setJumlah(Object.fromEntries(data.rincian.map((r) => [r.item_id, Math.min(r.jumlah_diminta, r.barang?.stok ?? 0)])))
+        // Usulan awal: sebanyak yang diminta, tetapi tidak melebihi batas setuju.
+        setJumlah(Object.fromEntries(data.rincian.map((r) => [r.item_id, Math.min(r.jumlah_diminta, batasSetuju(r).batas)])))
       })
       .catch((err) => setError(pesanError(err)))
   }, [id])
@@ -267,6 +273,9 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
       } else if (aksi === 'terima') {
         await tandaiDiterima(p.id)
         toast.success(`${p.nomor} ditandai sudah diterima.`)
+      } else if (aksi === 'hapus') {
+        await hapusPermintaanDisetujui(p.id, alasanHapus.trim())
+        toast.success(`${p.nomor} dihapus. Stok barangnya sudah dikembalikan.`)
       }
       onSelesai()
     } catch (err) {
@@ -280,7 +289,7 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
   // Ganti barang pada satu baris. `baru` null berarti kembali ke barang yang diminta.
   function gantiBarang(r, baru) {
     setPengganti(({ [r.item_id]: _, ...sisa }) => (baru ? { ...sisa, [r.item_id]: baru } : sisa))
-    setJumlah((j) => ({ ...j, [r.item_id]: Math.min(r.jumlah_diminta, (baru ?? r.barang)?.stok ?? 0) }))
+    setJumlah((j) => ({ ...j, [r.item_id]: Math.min(r.jumlah_diminta, batasSetuju(r, baru).batas) }))
     setDigantiId(null)
   }
 
@@ -293,12 +302,18 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
       const n = Number(jumlah[r.item_id])
       if (jumlah[r.item_id] === '' || !Number.isInteger(n) || n < 0) galatJumlah[r.item_id] = 'Isi 0 atau lebih.'
       else if (n === 0 && pengganti[r.item_id]) galatJumlah[r.item_id] = 'Isi 1 atau lebih.'
-      else if (n > (barangDipakai(r)?.stok ?? 0)) galatJumlah[r.item_id] = `Stok hanya ${barangDipakai(r)?.stok ?? 0}.`
+      else if (n > batasSetuju(r, pengganti[r.item_id]).batas) {
+        const { batas, lain } = batasSetuju(r, pengganti[r.item_id])
+        galatJumlah[r.item_id] = lain > 0 ? `Paling banyak ${batas}: ${lain} sudah diajukan permintaan lain.` : `Stok hanya ${batas}.`
+      }
     }
   }
   const totalDisetujui = p ? p.rincian.reduce((s, r) => s + (Number(jumlah[r.item_id]) || 0), 0) : 0
   const bisaSetujui = p && Object.keys(galatJumlah).length === 0 && totalDisetujui > 0
   const akanDiserahkan = p ? p.rincian.filter((r) => Number(jumlah[r.item_id]) > 0) : []
+  // Sudah disetujui ('selesai' dari data lama): superadmin masih bisa menghapusnya.
+  const bisaDihapus = superAdmin && ['disetujui', 'diterima', 'selesai'].includes(p?.status)
+  const akanKembali = bisaDihapus ? p.rincian.filter((r) => r.jumlah_disetujui > 0) : []
 
   return (
     <>
@@ -361,6 +376,18 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
                 <button type="button" className="btn-sekunder shrink-0" onClick={() => setAksi('terima')}>
                   <PackageCheck className="h-4 w-4" aria-hidden="true" />
                   Tandai sudah diterima
+                </button>
+              </section>
+            )}
+
+            {bisaDihapus && (
+              <section className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-slate-700">
+                  Salah input atau barangnya dikembalikan? Hapus permintaan ini dan stoknya kembali ke gudang.
+                </p>
+                <button type="button" className="btn-sekunder shrink-0 text-red-700 dark:text-red-400" onClick={() => setAksi('hapus')}>
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  Hapus dan kembalikan stok
                 </button>
               </section>
             )}
@@ -438,16 +465,56 @@ function DetailPersetujuan({ id, onTutup, onSelesai }) {
             <label htmlFor="alasanTolak" className="label">Alasan penolakan (wajib)</label>
             <textarea id="alasanTolak" rows={3} value={alasanTolak} onChange={(e) => setAlasanTolak(e.target.value)} className="input" />
           </ConfirmModal>
+
+          <ConfirmModal
+            terbuka={aksi === 'hapus'}
+            judul={`Hapus ${p.nomor}?`}
+            labelKonfirmasi="Ya, hapus dan kembalikan stok"
+            varian="bahaya"
+            memproses={memproses}
+            konfirmasiNonaktif={!alasanHapus.trim()}
+            onKonfirmasi={jalankan}
+            onBatal={() => setAksi(null)}
+          >
+            <p className="text-sm text-slate-700">
+              Stok berikut bertambah lagi dan tercatat sebagai mutasi koreksi. Status permintaan menjadi Dibatalkan, dan pemohon melihat alasannya.
+            </p>
+            <ul className="mt-2 space-y-1 text-sm">
+              {akanKembali.map((r) => (
+                <li key={r.id} className="flex justify-between gap-3">
+                  <span className="text-slate-900">{r.barang?.nama ?? 'Barang sudah dinonaktifkan'} ({formatAngka(r.jumlah_disetujui)} {r.barang?.satuan})</span>
+                  {r.barang && (
+                    <span className="shrink-0 tabular-nums text-slate-700">
+                      {formatAngka(r.barang.stok)} menjadi {formatAngka(r.barang.stok + r.jumlah_disetujui)}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <label htmlFor="alasanHapus" className="label mt-4">Alasan menghapus (wajib)</label>
+            <textarea id="alasanHapus" rows={3} value={alasanHapus} onChange={(e) => setAlasanHapus(e.target.value)} className="input"
+              placeholder="Contoh: salah input jumlah, barang dikembalikan utuh" />
+          </ConfirmModal>
         </>
       )}
     </>
   )
 }
 
+// Batas jumlah yang boleh disetujui, sama dengan aturan di ubah_status_permintaan:
+// stok gudang dikurangi jumlah yang diajukan permintaan lain yang masih menunggu.
+// Untuk barang yang diminta, jatah permintaan ini sendiri tidak ikut dikurangkan.
+function batasSetuju(baris, pengganti) {
+  const barang = pengganti ?? baris.barang
+  const stok = barang?.stok ?? 0
+  const lain = Math.max((barang?.stok_diajukan ?? 0) - (pengganti ? 0 : baris.jumlah_diminta), 0)
+  return { stok, lain, batas: Math.max(stok - lain, 0) }
+}
+
 // Satu barang yang diminta, dengan jumlah yang disetujui dan tombol ganti barang.
 function BarisPeriksa({ baris, pengganti, jumlah, galat, onJumlah, onGanti, onBatalGanti }) {
   const barang = pengganti ?? baris.barang
-  const stok = barang?.stok ?? 0
+  const { stok, lain, batas } = batasSetuju(baris, pengganti)
   return (
     <li className="grid gap-3 px-4 py-3 text-sm sm:grid-cols-[1fr_auto]">
       <div className="flex min-w-0 items-start gap-3">
@@ -457,8 +524,9 @@ function BarisPeriksa({ baris, pengganti, jumlah, galat, onJumlah, onGanti, onBa
           <div className="mt-1 flex flex-wrap items-center gap-2 text-slate-600">
             {barang && <KodeBarang kode={barang.kode_unik} />}
             {!pengganti && <span>Diminta {formatAngka(baris.jumlah_diminta)}</span>}
-            <span className={stok < baris.jumlah_diminta ? 'font-medium text-amber-900 dark:text-amber-200' : ''}>
+            <span className={batas < baris.jumlah_diminta ? 'font-medium text-amber-900 dark:text-amber-200' : ''}>
               Stok {formatAngka(stok)} {barang?.satuan}
+              {lain > 0 && `, ${formatAngka(lain)} diajukan permintaan lain`}
             </span>
           </div>
           {pengganti && (
@@ -485,7 +553,7 @@ function BarisPeriksa({ baris, pengganti, jumlah, galat, onJumlah, onGanti, onBa
       </div>
       <div className="sm:w-40">
         <label htmlFor={`setuju-${baris.id}`} className="label">Disetujui{barang && ` (${barang.satuan})`}</label>
-        <input id={`setuju-${baris.id}`} type="number" min="0" max={stok} step="1" inputMode="numeric" value={jumlah ?? ''}
+        <input id={`setuju-${baris.id}`} type="number" min="0" max={batas} step="1" inputMode="numeric" value={jumlah ?? ''}
           onChange={(e) => onJumlah(e.target.value === '' ? '' : Number(e.target.value))}
           className={`input ${galat ? 'input-error' : ''}`} />
         {galat && <p className="teks-error">{galat}</p>}

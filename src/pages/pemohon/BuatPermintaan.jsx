@@ -43,7 +43,8 @@ export default function BuatPermintaan() {
             .filter((b) => peta.get(b.id)?.is_active)
             .map((b) => {
               const t = peta.get(b.id)
-              return { ...b, nama: t.nama, satuan: t.satuan, stok: t.stok, foto_url: t.foto_url, jumlah: Math.min(b.jumlah, t.stok) }
+              const bisa = t.stok_bisa_diminta ?? t.stok
+              return { ...b, nama: t.nama, satuan: t.satuan, stok: t.stok, bisa, foto_url: t.foto_url, jumlah: Math.min(b.jumlah, bisa) }
             }),
         )
       })
@@ -58,9 +59,11 @@ export default function BuatPermintaan() {
   function validasi() {
     const e = {}
     keranjang.forEach((b) => {
+      const bisa = b.bisa ?? b.stok
       if (b.stok === 0) e[b.id] = 'Stok habis. Hapus barang ini dari daftar.'
+      else if (bisa === 0) e[b.id] = 'Seluruh stok sudah diajukan dan menunggu persetujuan admin. Hapus barang ini dari daftar.'
       else if (!Number.isInteger(b.jumlah) || b.jumlah < 1) e[b.id] = 'Isi jumlah, minimal 1.'
-      else if (b.jumlah > b.stok) e[b.id] = `Maksimal ${formatAngka(b.stok)} ${b.satuan}.`
+      else if (b.jumlah > bisa) e[b.id] = `Maksimal ${formatAngka(bisa)} ${b.satuan}.`
     })
     if (!keperluan.trim()) e.keperluan = 'Tulis untuk apa barang ini dibutuhkan.'
     if (!tanggal) e.tanggal = 'Tanggal dibutuhkan wajib diisi.'
@@ -151,7 +154,10 @@ export default function BuatPermintaan() {
                     <p className="font-medium text-slate-900">{b.nama}</p>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
                       <KodeBarang kode={b.kode_unik} />
-                      <span>Tersedia {formatAngka(b.stok)} {b.satuan}</span>
+                      <span>
+                        Bisa diminta {formatAngka(b.bisa ?? b.stok)} {b.satuan}
+                        {(b.bisa ?? b.stok) < b.stok && `, ${formatAngka(b.stok - (b.bisa ?? b.stok))} sudah diajukan`}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -164,12 +170,12 @@ export default function BuatPermintaan() {
                       onClick={() => ubahJumlah(b.id, b.jumlah - 1)}>
                       <Minus className="h-4 w-4" aria-hidden="true" />
                     </button>
-                    <input id={`jumlah-${b.id}`} type="number" min="1" max={b.stok} step="1" inputMode="numeric"
+                    <input id={`jumlah-${b.id}`} type="number" min="1" max={b.bisa ?? b.stok} step="1" inputMode="numeric"
                       value={Number.isFinite(b.jumlah) ? b.jumlah : ''}
                       onChange={(e) => ubahJumlah(b.id, e.target.value === '' ? NaN : Number(e.target.value))}
                       className={`input w-20 text-center tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none ${errors[b.id] ? 'input-error' : ''}`} />
                     <button type="button" className="btn-sekunder h-11 w-11 px-0" aria-label="Tambah satu"
-                      disabled={Number.isFinite(b.jumlah) && b.jumlah >= b.stok}
+                      disabled={Number.isFinite(b.jumlah) && b.jumlah >= (b.bisa ?? b.stok)}
                       onClick={() => ubahJumlah(b.id, Number.isFinite(b.jumlah) ? b.jumlah + 1 : 1)}>
                       <Plus className="h-4 w-4" aria-hidden="true" />
                     </button>

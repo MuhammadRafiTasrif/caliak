@@ -38,6 +38,10 @@ CREATE TABLE items (
     satuan       TEXT NOT NULL DEFAULT 'unit',
     stok         INTEGER NOT NULL DEFAULT 0 CHECK (stok >= 0),
     stok_minimum INTEGER NOT NULL DEFAULT 0 CHECK (stok_minimum >= 0),
+    -- Jumlah di permintaan yang masih menunggu, dihitung pemicu di functions.sql.
+    -- Stok gudang (stok) baru berkurang saat permintaan disetujui.
+    stok_diajukan     INTEGER NOT NULL DEFAULT 0 CHECK (stok_diajukan >= 0),
+    stok_bisa_diminta INTEGER GENERATED ALWAYS AS (GREATEST(stok - stok_diajukan, 0)) STORED,
     lokasi       TEXT,
     deskripsi    TEXT,
     foto_url     TEXT,
@@ -153,8 +157,11 @@ BEGIN
 END;
 $$;
 
+-- Tidak berjalan bila yang berubah hanya stok_diajukan (dihitung otomatis
+-- dari permintaan), supaya updated_at tetap menunjukkan perubahan data barang.
 CREATE TRIGGER items_updated_at BEFORE UPDATE ON items
-    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+    FOR EACH ROW WHEN (OLD.stok_diajukan IS NOT DISTINCT FROM NEW.stok_diajukan)
+    EXECUTE FUNCTION set_updated_at();
 CREATE TRIGGER requests_updated_at BEFORE UPDATE ON requests
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
@@ -289,4 +296,12 @@ CREATE TABLE pengaturan_notifikasi (
     id      BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
     url     TEXT NOT NULL,
     rahasia TEXT NOT NULL
+);
+
+-- Superadmin: admin yang boleh melakukan aksi paling berisiko, misalnya
+-- menghapus permintaan yang sudah disetujui. Hanya diisi lewat SQL Editor,
+-- tidak bisa dibaca atau diubah dari aplikasi. Tetap harus berperan admin.
+CREATE TABLE IF NOT EXISTS super_admin (
+    user_id    UUID PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

@@ -63,6 +63,18 @@ BEGIN
 END;
 $$;
 
+-- Admin yang terdaftar di tabel super_admin. Dibaca aplikasi untuk
+-- menampilkan tombol khusus superadmin.
+CREATE OR REPLACE FUNCTION is_super_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT is_admin() AND EXISTS (SELECT 1 FROM super_admin WHERE user_id = auth.uid());
+$$;
+
 -- Barang masuk: stok bertambah dan tercatat sebagai mutasi 'masuk'.
 -- Juga dipakai untuk mencatat stok awal barang baru.
 CREATE OR REPLACE FUNCTION tambah_barang_masuk(
@@ -192,19 +204,41 @@ BEGIN
     END IF;
 
     -- Cek setiap barang. Barang yang sama dijumlahkan jadi satu baris.
+    -- Baris barang dikunci (berurutan menurut id) supaya dua permintaan yang
+    -- dikirim bersamaan tidak sama-sama memakai stok yang tersisa.
+    -- Yang dicek stok_bisa_diminta: stok gudang dikurangi jumlah yang sudah
+    -- diajukan di permintaan lain yang masih menunggu.
+    PERFORM 1 FROM items
+    WHERE id IN (SELECT (x->>'item_id')::UUID FROM jsonb_array_elements(p_items) AS x)
+    ORDER BY id
+    FOR UPDATE;
+
     FOR v_baris IN
-        SELECT (e->>'item_id')::UUID AS item_id, SUM((e->>'jumlah')::INTEGER) AS jumlah
-        FROM jsonb_array_elements(p_items) AS e
-        GROUP BY 1
+        SELECT e.item_id, e.jumlah, i.nama, i.satuan, i.is_active, i.stok, i.stok_diajukan, i.stok_bisa_diminta
+        FROM (
+            SELECT (x->>'item_id')::UUID AS item_id, SUM((x->>'jumlah')::INTEGER) AS jumlah
+            FROM jsonb_array_elements(p_items) AS x
+            GROUP BY 1
+        ) e
+        LEFT JOIN items i ON i.id = e.item_id
+        ORDER BY e.item_id
     LOOP
         IF v_baris.jumlah IS NULL OR v_baris.jumlah <= 0 THEN
             RAISE EXCEPTION 'Jumlah setiap barang harus lebih dari 0.';
         END IF;
-        PERFORM 1 FROM items
-        WHERE id = v_baris.item_id AND is_active AND stok >= v_baris.jumlah;
-        IF NOT FOUND THEN
-            RAISE EXCEPTION 'Stok "%" tidak mencukupi atau barang tidak tersedia.',
-                COALESCE((SELECT nama FROM items WHERE id = v_baris.item_id), 'barang');
+        IF v_baris.is_active IS NOT TRUE THEN
+            RAISE EXCEPTION 'Barang "%" tidak tersedia.', COALESCE(v_baris.nama, 'yang dipilih');
+        END IF;
+        IF v_baris.stok = 0 THEN
+            RAISE EXCEPTION 'Stok "%" habis.', v_baris.nama;
+        END IF;
+        IF v_baris.stok_bisa_diminta = 0 THEN
+            RAISE EXCEPTION 'Barang "%" belum bisa diminta: seluruh stoknya (% %) sudah diajukan di permintaan lain yang menunggu persetujuan admin.',
+                v_baris.nama, v_baris.stok, v_baris.satuan;
+        END IF;
+        IF v_baris.jumlah > v_baris.stok_bisa_diminta THEN
+            RAISE EXCEPTION 'Barang "%" hanya bisa diminta % % lagi: % % sudah diajukan di permintaan lain yang menunggu persetujuan admin.',
+                v_baris.nama, v_baris.stok_bisa_diminta, v_baris.satuan, v_baris.stok_diajukan, v_baris.satuan;
         END IF;
     END LOOP;
 
@@ -350,16 +384,12 @@ BEGIN
         END LOOP;
 
         FOR v_baris IN
-            SELECT ri.jumlah_disetujui, i.nama, i.stok
+            SELECT ri.jumlah_disetujui, i.nama
             FROM request_items ri JOIN items i ON i.id = ri.item_id
             WHERE ri.request_id = p_request_id
         LOOP
             IF v_baris.jumlah_disetujui < 0 THEN
                 RAISE EXCEPTION 'Jumlah disetujui untuk "%" tidak boleh negatif.', v_baris.nama;
-            END IF;
-            IF v_baris.jumlah_disetujui > v_baris.stok THEN
-                RAISE EXCEPTION 'Stok "%" saat ini hanya %, kurangi jumlah yang disetujui.',
-                    v_baris.nama, v_baris.stok;
             END IF;
         END LOOP;
 
@@ -371,16 +401,25 @@ BEGIN
         -- Penyerahan: kurangi stok. Baris barang dikunci berurutan menurut id
         -- agar tidak saling menunggu (deadlock) dengan transaksi lain, dan
         -- stok dicek ulang setelah dikunci.
+        -- Batasnya stok gudang dikurangi jumlah yang diajukan permintaan lain
+        -- yang masih menunggu, supaya jatah mereka tetap ada.
         FOR v_baris IN
-            SELECT ri.item_id, ri.jumlah_disetujui AS jumlah, i.nama, i.stok
+            SELECT ri.item_id, ri.jumlah_disetujui AS jumlah, i.nama, i.satuan, i.stok,
+                   i.stok_diajukan - COALESCE((SELECT SUM(x.jumlah_diminta) FROM request_items x
+                                               WHERE x.request_id = p_request_id AND x.item_id = ri.item_id), 0) AS diajukan_lain
             FROM request_items ri JOIN items i ON i.id = ri.item_id
             WHERE ri.request_id = p_request_id AND ri.jumlah_disetujui > 0
             ORDER BY ri.item_id
             FOR UPDATE OF i
         LOOP
-            IF v_baris.stok < v_baris.jumlah THEN
-                RAISE EXCEPTION 'Stok "%" tidak cukup: tersedia %, disetujui %.',
-                    v_baris.nama, v_baris.stok, v_baris.jumlah;
+            IF v_baris.jumlah > v_baris.stok THEN
+                RAISE EXCEPTION 'Stok "%" saat ini hanya %, kurangi jumlah yang disetujui.',
+                    v_baris.nama, v_baris.stok;
+            END IF;
+            IF v_baris.jumlah > v_baris.stok - GREATEST(v_baris.diajukan_lain, 0) THEN
+                RAISE EXCEPTION 'Stok "%" yang bisa disetujui hanya % %: % % sudah diajukan di permintaan lain yang menunggu. Kurangi jumlahnya, atau proses permintaan lain itu dulu.',
+                    v_baris.nama, GREATEST(v_baris.stok - GREATEST(v_baris.diajukan_lain, 0), 0), v_baris.satuan,
+                    v_baris.diajukan_lain, v_baris.satuan;
             END IF;
 
             UPDATE items SET stok = v_baris.stok - v_baris.jumlah WHERE id = v_baris.item_id;
@@ -459,6 +498,76 @@ BEGIN
                      CASE WHEN v_pemohon = auth.uid() THEN 'Barang diterima pemohon'
                           ELSE 'Ditandai diterima oleh admin' END),
             auth.uid());
+END;
+$$;
+
+-- Superadmin menghapus permintaan yang sudah disetujui atau sudah diterima,
+-- misalnya karena salah input atau barangnya dikembalikan. Semua barang yang
+-- disetujui kembali ke stok, dicatat sebagai mutasi koreksi dengan alasannya.
+-- Permintaan tidak dibuang dari database, karena mutasi stok mengacu ke
+-- nomornya; statusnya menjadi 'dibatalkan' dan alasannya tampil ke pemohon.
+-- Hanya superadmin (tabel super_admin), bukan semua admin.
+-- Database lama: jalankan migrasi_015 dulu.
+CREATE OR REPLACE FUNCTION hapus_permintaan_disetujui(
+    p_request_id UUID,
+    p_alasan     TEXT
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    v_status TEXT;
+    v_nomor  TEXT;
+    v_baris  RECORD;
+BEGIN
+    IF NOT is_super_admin() THEN
+        RAISE EXCEPTION 'Hanya superadmin yang boleh menghapus permintaan yang sudah disetujui.';
+    END IF;
+
+    SELECT status, nomor INTO v_status, v_nomor FROM requests WHERE id = p_request_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Permintaan tidak ditemukan.';
+    END IF;
+    IF v_status NOT IN ('disetujui', 'diterima', 'selesai') THEN
+        RAISE EXCEPTION 'Hanya permintaan yang sudah disetujui atau sudah diterima yang bisa dihapus di sini.';
+    END IF;
+    IF p_alasan IS NULL OR length(trim(p_alasan)) = 0 THEN
+        RAISE EXCEPTION 'Alasan menghapus wajib diisi.';
+    END IF;
+
+    -- Kunci barang berurutan menurut id, sama dengan persetujuan.
+    FOR v_baris IN
+        SELECT ri.item_id, ri.jumlah, i.stok
+        FROM (SELECT item_id, SUM(jumlah_disetujui)::INTEGER AS jumlah
+              FROM request_items
+              WHERE request_id = p_request_id AND jumlah_disetujui > 0
+              GROUP BY item_id) ri
+        JOIN items i ON i.id = ri.item_id
+        ORDER BY ri.item_id
+        FOR UPDATE OF i
+    LOOP
+        UPDATE items SET stok = v_baris.stok + v_baris.jumlah WHERE id = v_baris.item_id;
+
+        INSERT INTO stock_movements
+            (item_id, jenis, jumlah, saldo_sebelum, saldo_sesudah, tanggal, request_id, catatan, created_by)
+        VALUES
+            (v_baris.item_id, 'koreksi', v_baris.jumlah, v_baris.stok, v_baris.stok + v_baris.jumlah,
+             hari_ini(), p_request_id,
+             'Stok dikembalikan, ' || v_nomor || ' dihapus admin. Alasan: ' || trim(p_alasan), auth.uid());
+    END LOOP;
+
+    UPDATE requests
+    SET status = 'dibatalkan',
+        catatan_admin = trim(p_alasan),
+        handled_by = auth.uid(),
+        ada_pembaruan = true
+    WHERE id = p_request_id;
+
+    INSERT INTO request_status_logs (request_id, status, catatan, changed_by)
+    VALUES (p_request_id, 'dibatalkan',
+            'Dihapus admin, stok dikembalikan. Alasan: ' || trim(p_alasan), auth.uid());
 END;
 $$;
 
@@ -928,6 +1037,54 @@ BEGIN
 END;
 $$;
 
+-- Stok yang sudah diajukan di permintaan menunggu. Dihitung ulang dari
+-- request_items setiap kali isinya atau status permintaannya berubah.
+-- Database lama: jalankan migrasi_014 dulu (kolom stok_diajukan).
+CREATE OR REPLACE FUNCTION hitung_stok_diajukan(p_item_ids UUID[])
+RETURNS VOID
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    UPDATE items i
+    SET stok_diajukan = h.jumlah
+    FROM (
+        SELECT x.id, COALESCE(SUM(ri.jumlah_diminta) FILTER (WHERE r.status = 'menunggu'), 0)::INTEGER AS jumlah
+        FROM unnest(p_item_ids) AS x(id)
+        LEFT JOIN request_items ri ON ri.item_id = x.id
+        LEFT JOIN requests r ON r.id = ri.request_id
+        GROUP BY x.id
+    ) h
+    WHERE i.id = h.id AND i.stok_diajukan IS DISTINCT FROM h.jumlah;
+$$;
+
+CREATE OR REPLACE FUNCTION perbarui_stok_diajukan()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF TG_TABLE_NAME = 'requests' THEN
+        PERFORM hitung_stok_diajukan(ARRAY(SELECT item_id FROM request_items WHERE request_id = NEW.id));
+    ELSIF TG_OP = 'DELETE' THEN
+        PERFORM hitung_stok_diajukan(ARRAY[OLD.item_id]);
+    ELSE
+        PERFORM hitung_stok_diajukan(ARRAY[NEW.item_id]);
+    END IF;
+    RETURN NULL;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS requests_stok_diajukan ON requests;
+CREATE TRIGGER requests_stok_diajukan AFTER UPDATE OF status ON requests
+    FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status) EXECUTE FUNCTION perbarui_stok_diajukan();
+DROP TRIGGER IF EXISTS request_items_stok_diajukan ON request_items;
+CREATE TRIGGER request_items_stok_diajukan AFTER INSERT OR DELETE OR UPDATE OF jumlah_diminta ON request_items
+    FOR EACH ROW EXECUTE FUNCTION perbarui_stok_diajukan();
+
+REVOKE EXECUTE ON FUNCTION hitung_stok_diajukan(UUID[]), perbarui_stok_diajukan() FROM PUBLIC, anon, authenticated;
+
 -- Notifikasi web: menyimpan dan melepas langganan browser milik pengguna
 -- yang sedang login. Endpoint yang sama dipakai akun lain (HP bersama)
 -- dipindahkan ke akun yang terakhir mengaktifkan.
@@ -1052,6 +1209,12 @@ BEGIN
                         ELSE coalesce('Alasan: ' || left(NEW.catatan_admin, 140), 'Lihat alasannya di Permintaan Saya.')
                     END,
                     '/permintaan-saya', 'req-' || NEW.id);
+            ELSIF NEW.status = 'dibatalkan' AND OLD.status IN ('disetujui', 'diterima', 'selesai')
+                  AND NEW.requester_id IS DISTINCT FROM auth.uid() THEN
+                PERFORM kirim_notifikasi(ARRAY[NEW.requester_id],
+                    'Permintaan ' || NEW.nomor || ' dihapus admin',
+                    coalesce('Alasan: ' || left(NEW.catatan_admin, 140), 'Lihat alasannya di Permintaan Saya.'),
+                    '/permintaan-saya', 'req-' || NEW.id);
             END IF;
 
         ELSIF TG_TABLE_NAME = 'usulan_pengadaan' THEN
@@ -1159,6 +1322,7 @@ REVOKE EXECUTE ON FUNCTION
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
     tandai_diterima(UUID, TEXT),
+    hapus_permintaan_disetujui(UUID, TEXT), is_super_admin(),
     ubah_profil_saya(TEXT, TEXT),
     buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT),
     batalkan_usulan(UUID, TEXT),
@@ -1179,6 +1343,7 @@ GRANT EXECUTE ON FUNCTION
     buat_permintaan(TEXT, DATE, JSONB),
     batalkan_permintaan(UUID, TEXT),
     tandai_diterima(UUID, TEXT),
+    hapus_permintaan_disetujui(UUID, TEXT), is_super_admin(),
     ubah_profil_saya(TEXT, TEXT),
     buat_usulan(UUID, TEXT, TEXT, INTEGER, TEXT, TEXT, TEXT),
     batalkan_usulan(UUID, TEXT),
