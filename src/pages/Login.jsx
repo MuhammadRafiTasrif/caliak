@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import { halamanAwal, useAuth } from '../context/AuthContext'
+import { TANDA_SESI_BERAKHIR, halamanAwal, useAuth } from '../context/AuthContext'
 import { pesanError } from '../lib/supabaseClient'
 import AuthShell from '../components/AuthShell'
 import { TANDA_TAWARAN } from '../components/TawaranNotifikasi'
@@ -14,6 +14,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [mengirim, setMengirim] = useState(false)
   const [error, setError] = useState('')
+  const [sesiBerakhir] = useState(() => sessionStorage.getItem(TANDA_SESI_BERAKHIR) === '1')
 
   // Sudah login: arahkan ke halaman yang sesuai.
   if (loading) return <Loading layarPenuh />
@@ -26,6 +27,7 @@ export default function Login() {
     e.preventDefault()
     setError('')
     setMengirim(true)
+    sessionStorage.removeItem(TANDA_SESI_BERAKHIR)
     // Setelah masuk, Layout menawarkan untuk mengizinkan notifikasi.
     sessionStorage.setItem(TANDA_TAWARAN, '1')
     try {
@@ -41,6 +43,11 @@ export default function Login() {
   return (
     <AuthShell judul="Masuk" keterangan="Gunakan email dan kata sandi yang Anda daftarkan.">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {sesiBerakhir && !error && (
+          <p className="rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-3 py-2.5 text-sm text-amber-900 dark:text-amber-200" role="status">
+            Sesi Anda sudah berakhir. Silakan masuk lagi untuk melanjutkan.
+          </p>
+        )}
         {error && (
           <p className="rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-3 py-2.5 text-sm text-red-700 dark:text-red-400" role="alert">
             {error}

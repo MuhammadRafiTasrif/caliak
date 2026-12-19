@@ -46,6 +46,7 @@ Di **SQL Editor**, buka **New query** untuk setiap file, tempel seluruh isinya, 
 - `supabase/migrasi_014_stok_diajukan.sql` (barang yang sudah diajukan tidak bisa diminta orang lain). Menambah kolom `stok_diajukan` dan `stok_bisa_diminta` di `items`, yang langsung dihitung dari permintaan berstatus menunggu, serta memperbarui `buat_permintaan` dan `ubah_status_permintaan`. Stok gudang dan isi tabel lain tidak diubah
 - `supabase/migrasi_015_hapus_permintaan.sql` (superadmin bisa menghapus permintaan yang sudah disetujui atau diterima). Menambah tabel `super_admin` (hanya diisi lewat SQL Editor, caranya ada di bagian bawah file), fungsi `is_super_admin` dan `hapus_permintaan_disetujui` yang mengembalikan stok lewat mutasi koreksi dan mengubah status menjadi dibatalkan, serta memperbarui `kabari_perubahan` agar pemohon mendapat notifikasi. Butuh migrasi_013. Isi tabel lain tidak diubah
 - `supabase/migrasi_016_tanda_superadmin.sql` (label Superadmin di Kelola Pengguna). Menambah fungsi `daftar_super_admin` yang hanya memberi isi ke admin. Butuh migrasi_015. Isi tabel tidak diubah
+- `supabase/migrasi_017_cek_nip.sql` (pesan jelas bila NIP sudah dipakai saat mendaftar). Menambah fungsi `nip_sudah_terdaftar` yang bisa dipanggil sebelum login. Isi tabel tidak diubah
 
 ### 3. Atur login di Supabase
 

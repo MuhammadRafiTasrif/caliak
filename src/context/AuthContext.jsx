@@ -1,9 +1,13 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabaseClient'
 import { lepasNotifikasiSaatKeluar } from '../services/notifikasiService'
 import { ambilProfil } from '../services/userService'
 
 const AuthContext = createContext(null)
+
+// Ditulis bila sesi berakhir bukan karena pengguna menekan Keluar, supaya
+// halaman Masuk bisa menjelaskan kenapa pengguna harus masuk lagi.
+export const TANDA_SESI_BERAKHIR = 'caliak-sesi-berakhir'
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
@@ -11,6 +15,7 @@ export function AuthProvider({ children }) {
   const [memuatSesi, setMemuatSesi] = useState(true)
   const [memuatProfil, setMemuatProfil] = useState(false)
   const [errorProfil, setErrorProfil] = useState('')
+  const keluarSendiri = useRef(false)
 
   const userId = session?.user?.id
 
@@ -21,9 +26,13 @@ export function AuthProvider({ children }) {
       setMemuatSesi(false)
     })
 
-    const { data } = supabase.auth.onAuthStateChange((_event, sesiBaru) => {
+    const { data } = supabase.auth.onAuthStateChange((event, sesiBaru) => {
       // Jangan memanggil query Supabase di dalam callback ini (bisa macet).
       // Profil diambil oleh useEffect di bawah saat userId berubah.
+      if (event === 'SIGNED_OUT') {
+        if (!keluarSendiri.current) sessionStorage.setItem(TANDA_SESI_BERAKHIR, '1')
+        keluarSendiri.current = false
+      }
       setSession(sesiBaru)
     })
     return () => data.subscription.unsubscribe()
@@ -61,6 +70,10 @@ export function AuthProvider({ children }) {
   // Data tambahan dikirim sebagai metadata; trigger handle_new_user
   // di database memindahkannya ke tabel profiles.
   async function register({ email, password, nip, nama, unitKerja }) {
+    // NIP dicek dulu: bila sudah dipakai, Supabase hanya membalas
+    // "Database error saving new user". Lewati bila migrasi_017 belum ada.
+    const cek = await supabase.rpc('nip_sudah_terdaftar', { p_nip: nip })
+    if (cek.data === true) throw new Error('NIP_SUDAH_TERDAFTAR')
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -77,6 +90,7 @@ export function AuthProvider({ children }) {
   async function logout() {
     // Selagi masih login: lepas langganan notifikasi perangkat ini.
     await lepasNotifikasiSaatKeluar()
+    keluarSendiri.current = true
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) {
       console.warn('Server tidak terjangkau saat keluar, sesi dihapus di perangkat:', error.message)

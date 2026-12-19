@@ -586,6 +586,20 @@ BEGIN
 END;
 $$;
 
+-- Dipanggil halaman Daftar sebelum signUp. NIP bersifat unik, dan bila NIP
+-- sudah dipakai, Supabase hanya membalas "Database error saving new user"
+-- tanpa alasan. Hanya menjawab ya atau tidak, tanpa data akunnya.
+-- Database lama: jalankan migrasi_017 dulu.
+CREATE OR REPLACE FUNCTION nip_sudah_terdaftar(p_nip TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (SELECT 1 FROM profiles WHERE nip = NULLIF(trim(p_nip), ''));
+$$;
+
 -- Pengguna mengubah nama dan unit kerjanya sendiri dari halaman Profil Saya.
 -- NIP, role, dan verifikasi tetap hanya bisa diubah admin.
 -- Database lama: jalankan migrasi_007 (atau file ini) dulu.
@@ -1324,6 +1338,10 @@ GRANT EXECUTE ON FUNCTION uji_notifikasi_saya() TO authenticated;
 -- status_perbaikan() yang juga dibaca pengunjung yang belum login.
 REVOKE EXECUTE ON FUNCTION status_perbaikan(), atur_mode_perbaikan(BOOLEAN) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION status_perbaikan() TO anon, authenticated;
+
+-- Halaman Daftar dibuka sebelum login.
+REVOKE EXECUTE ON FUNCTION nip_sudah_terdaftar(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION nip_sudah_terdaftar(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION atur_mode_perbaikan(BOOLEAN) TO authenticated;
 
 REVOKE EXECUTE ON FUNCTION

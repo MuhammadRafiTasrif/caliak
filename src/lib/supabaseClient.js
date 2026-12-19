@@ -21,7 +21,14 @@ export function pesanError(error) {
   if (pesan.includes('User already registered')) return 'Email ini sudah terdaftar. Silakan masuk.'
   if (pesan.includes('Password should be at least')) return 'Kata sandi minimal 6 karakter.'
   if (pesan.includes('should be different from the old password')) return 'Kata sandi baru harus berbeda dari yang lama.'
-  if (pesan.includes('profiles_nip_key')) return 'NIP ini sudah terdaftar.'
+  if (pesan.includes('profiles_nip_key') || pesan.includes('NIP_SUDAH_TERDAFTAR')) {
+    return 'NIP ini sudah dipakai akun lain. Bila Anda pernah mendaftar, termasuk yang ditolak, masuk dengan akun itu atau hubungi admin BMN.'
+  }
+  // Pembuatan profil gagal di database. Penyebab yang mungkin hanya NIP ganda,
+  // yang lolos dari pengecekan karena dua pendaftaran terjadi bersamaan.
+  if (pesan.includes('Database error saving new user')) {
+    return 'Pendaftaran gagal disimpan. Biasanya karena NIP sudah dipakai akun lain. Periksa NIP Anda, atau hubungi admin BMN.'
+  }
   if (pesan.includes('items_kode_unik_key')) return 'Kode unik sudah dipakai barang lain.'
   if (pesan.includes('Failed to fetch')) return 'Tidak dapat terhubung ke server. Periksa koneksi internet.'
   if (pesan.includes('Could not find the function') || pesan.includes('Could not find the table') || /relation .* does not exist/.test(pesan)) {
